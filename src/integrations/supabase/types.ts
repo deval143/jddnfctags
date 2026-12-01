@@ -52,7 +52,11 @@ export type Database = {
           customer_email: string | null
           customer_name: string
           id: string
+          payment_method: string
+          payment_reference: string | null
+          payment_reviewed_at: string | null
           payment_status: string
+          payment_submitted_at: string | null
           phone: string | null
           product: string
           quantity: number
@@ -65,7 +69,11 @@ export type Database = {
           customer_email?: string | null
           customer_name: string
           id?: string
+          payment_method?: string
+          payment_reference?: string | null
+          payment_reviewed_at?: string | null
           payment_status?: string
+          payment_submitted_at?: string | null
           phone?: string | null
           product: string
           quantity?: number
@@ -77,7 +85,11 @@ export type Database = {
           customer_email?: string | null
           customer_name?: string
           id?: string
+          payment_method?: string
+          payment_reference?: string | null
+          payment_reviewed_at?: string | null
           payment_status?: string
+          payment_submitted_at?: string | null
           phone?: string | null
           product?: string
           quantity?: number

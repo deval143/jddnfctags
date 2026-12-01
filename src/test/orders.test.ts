@@ -20,3 +20,17 @@ describe("order rules", () => {
     for (const p of PRODUCTS) expect(p.price).toBeGreaterThan(0);
   });
 });
+
+import { canSubmitPayment, PAYMENT_REF_PATTERN } from "@/lib/payment";
+describe("manual payment", () => {
+  it("customer can submit a reference only when unpaid or rejected", () => {
+    expect(canSubmitPayment("pending")).toBe(true);
+    expect(canSubmitPayment("rejected")).toBe(true);
+    expect(canSubmitPayment("awaiting_approval")).toBe(false);
+    expect(canSubmitPayment("paid")).toBe(false);
+  });
+  it("validates UTR format", () => {
+    expect(PAYMENT_REF_PATTERN.test("412345678901")).toBe(true);
+    expect(PAYMENT_REF_PATTERN.test("12 3")).toBe(false);
+  });
+});

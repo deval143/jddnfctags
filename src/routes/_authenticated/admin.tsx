@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { checkAdmin, generateBatch, listAllCards, listOrders } from "@/lib/admin.functions";
+import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } from "@/lib/admin.functions";
+import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 import { cardQrUrl } from "@/lib/admin";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
 
@@ -129,6 +130,16 @@ function CardsTab() {
 function OrdersTab() {
   const fn = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({ queryKey: ["admin-orders"], queryFn: () => fn() });
+  const qc = useQueryClient();
+  const review = useServerFn(reviewPayment);
+  const mutation = useMutation({
+    mutationFn: (v: { orderId: string; decision: "approve" | "reject" }) => review({ data: v }),
+    onSuccess: (_r, v) => {
+      toast.success(v.decision === "approve" ? "Payment approved" : "Payment rejected");
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+    onError: () => toast.error("Couldn't update the order"),
+  });
   return (
     <div className="mt-6 rounded-3xl border bg-card">
       {isPending && <p className="p-6 text-muted-foreground">Loading…</p>}
@@ -136,7 +147,7 @@ function OrdersTab() {
       {data?.length === 0 && <p className="p-6 text-muted-foreground">No orders yet.</p>}
       {!!data?.length && (
         <Table>
-          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead><TableHead>Txn ID / UTR</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
           <TableBody>
             {data.map((o) => (
               <TableRow key={o.id}>
@@ -146,7 +157,16 @@ function OrdersTab() {
                 <TableCell className="max-w-xs whitespace-pre-line">{o.shipping_address ?? "—"}</TableCell>
                 <TableCell>{o.product} × {o.quantity}</TableCell>
                 <TableCell>{o.amount === null ? "—" : `₹${o.amount}`}</TableCell>
-                <TableCell><Badge variant={o.payment_status === "paid" ? "default" : "secondary"}>{o.payment_status}</Badge></TableCell>
+                <TableCell><Badge variant={o.payment_status === "paid" ? "default" : o.payment_status === "rejected" ? "destructive" : "secondary"}>{PAYMENT_STATUS_LABEL[o.payment_status] ?? o.payment_status}</Badge></TableCell>
+                <TableCell className="font-mono text-xs">{o.payment_reference ?? "—"}</TableCell>
+                <TableCell>
+                  {o.payment_status === "awaiting_approval" ? (
+                    <div className="flex gap-2">
+                      <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "approve" })}>Approve</Button>
+                      <Button size="sm" variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "reject" })}>Reject</Button>
+                    </div>
+                  ) : "—"}
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

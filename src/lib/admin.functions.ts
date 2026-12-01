@@ -61,3 +61,22 @@ export const listOrders = createServerFn({ method: "GET" })
     if (error) throw new Error("Couldn't load orders");
     return data.map((o) => ({ ...o, amount: o.amount === null ? null : Number(o.amount) }));
   });
+
+export const reviewPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ orderId: z.string().uuid(), decision: z.enum(["approve", "reject"]) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("orders")
+      .update({
+        payment_status: data.decision === "approve" ? "paid" : "rejected",
+        payment_reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", data.orderId);
+    if (error) throw new Error("Couldn't update the order");
+    return { ok: true };
+  });

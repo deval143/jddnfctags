@@ -40,3 +40,4 @@ use the editor.
 
 ## Orders
 - Order amounts are computed server-side from the catalog (orderAmount in src/lib/products.ts); the browser sends product + quantity only, never a price; why: a buyer must not be able to lower what they pay.
+- Payment is manual UPI/bank transfer: customer submits a UTR (orders.payment_status pending→awaiting_approval), admin approves/rejects via reviewPayment; payee details live in src/lib/payment.ts; why: built-in card checkout isn't available for this India-based physical-goods seller.
