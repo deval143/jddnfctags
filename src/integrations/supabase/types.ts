@@ -21,6 +21,8 @@ export type Database = {
           id: string
           is_activated: boolean
           link_type: Database["public"]["Enums"]["link_type"] | null
+          order_id: string | null
+          status: string
           target_url: string | null
           user_id: string | null
         }
@@ -31,6 +33,8 @@ export type Database = {
           id?: string
           is_activated?: boolean
           link_type?: Database["public"]["Enums"]["link_type"] | null
+          order_id?: string | null
+          status?: string
           target_url?: string | null
           user_id?: string | null
         }
@@ -40,14 +44,26 @@ export type Database = {
           id?: string
           is_activated?: boolean
           link_type?: Database["public"]["Enums"]["link_type"] | null
+          order_id?: string | null
+          status?: string
           target_url?: string | null
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "cards_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       orders: {
         Row: {
           amount: number | null
+          assigned_card_ids: string[] | null
+          city: string | null
           created_at: string
           customer_email: string | null
           customer_name: string
@@ -58,13 +74,19 @@ export type Database = {
           payment_status: string
           payment_submitted_at: string | null
           phone: string | null
+          phone_normalized: string | null
+          pincode: string | null
           product: string
           quantity: number
           shipping_address: string | null
+          state: string | null
+          utr_number: string | null
         }
         ComputedFields: never
         Insert: {
           amount?: number | null
+          assigned_card_ids?: string[] | null
+          city?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name: string
@@ -75,12 +97,18 @@ export type Database = {
           payment_status?: string
           payment_submitted_at?: string | null
           phone?: string | null
+          phone_normalized?: string | null
+          pincode?: string | null
           product: string
           quantity?: number
           shipping_address?: string | null
+          state?: string | null
+          utr_number?: string | null
         }
         Update: {
           amount?: number | null
+          assigned_card_ids?: string[] | null
+          city?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name?: string
@@ -91,9 +119,13 @@ export type Database = {
           payment_status?: string
           payment_submitted_at?: string | null
           phone?: string | null
+          phone_normalized?: string | null
+          pincode?: string | null
           product?: string
           quantity?: number
           shipping_address?: string | null
+          state?: string | null
+          utr_number?: string | null
         }
         Relationships: []
       }
@@ -102,7 +134,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      review_order_payment: {
+        Args: { p_decision: string; p_order_id: string }
+        Returns: string[]
+      }
     }
     Enums: {
       link_type: "Google Review" | "WhatsApp" | "UPI" | "Instagram" | "Custom"

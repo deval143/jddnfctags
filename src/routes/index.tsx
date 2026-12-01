@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { CheckoutDialog } from "@/components/CheckoutDialog";
 import { PRODUCTS } from "@/lib/products";
+import { TrackOrderDialog } from "@/components/TrackOrderDialog";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,6 +32,7 @@ function Index() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="rounded-full px-7"><a href="#shop">Shop now</a></Button>
               <Button asChild size="lg" variant="outline" className="rounded-full px-7"><Link to="/activate">Activate card</Link></Button>
+              <TrackOrderDialog />
             </div>
           </div>
           <div className="relative mx-auto aspect-[1.6] w-full max-w-md">

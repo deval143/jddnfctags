@@ -36,8 +36,10 @@ use the editor.
 
 ## Admin
 - /admin access = email in ADMIN_EMAILS (src/lib/admin.ts), re-checked in every admin server function (src/lib/admin.functions.ts); why: route guards only hide UI.
-- Orders table has RLS with no client policies; read only via admin server functions.
+- Orders table has RLS with no client policies; full rows are read only via checked admin server functions, and public tracking returns only status, product, quantity and assigned codes.
 
 ## Orders
 - Order amounts are computed server-side from the catalog (orderAmount in src/lib/products.ts); the browser sends product + quantity only, never a price; why: a buyer must not be able to lower what they pay.
-- Payment is manual UPI/bank transfer: customer submits a UTR (orders.payment_status pending→awaiting_approval), admin approves/rejects via reviewPayment; payee details live in src/lib/payment.ts; why: built-in card checkout isn't available for this India-based physical-goods seller.
+- Checkout submits shipping fields and UTR together with no assigned cards; reviewPayment calls the service-role-only review_order_payment RPC to lock the order, reserve inventory, generate shortages and approve atomically; why: repeated or concurrent approvals must never duplicate assignments.
+- Order-assigned cards can be activated only by a verified account matching the checkout email; why: publicly tracked Card IDs are identifiers, not proof of ownership.
+- Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.

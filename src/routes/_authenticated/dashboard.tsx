@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { URL_PATTERN } from "@/lib/cards";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "My cards — TapLink" }, { name: "description", content: "Manage your NFC cards and QR standees." }] }),
+  head: () => ({ meta: [{ title: "My cards — TapLink" }, { name: "description", content: "Manage your NFC cards and QR standees." }, { property: "og:title", content: "My cards — TapLink" }, { property: "og:description", content: "Manage your TapLink card destinations and active status." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Dashboard,
 });
 

@@ -35,17 +35,27 @@ export const activateCard = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: card } = await supabaseAdmin
       .from("cards")
-      .select("id, user_id")
+      .select("id, user_id, status, order_id")
       .eq("card_id", data.cardId)
       .maybeSingle();
     if (!card) return { ok: false as const, error: "This Card ID doesn't exist. Check the code on your card." };
+    if (card.status !== "assigned") return { ok: false as const, error: "This card hasn't been assigned to an approved order yet." };
+    if (card.order_id) {
+      const { data: order } = await supabaseAdmin.from("orders").select("customer_email, payment_status").eq("id", card.order_id).single();
+      const { data: auth } = await context.supabase.auth.getUser();
+      if (!auth.user?.email_confirmed_at || !auth.user.email || order?.payment_status !== "approved" || order.customer_email?.trim().toLowerCase() !== auth.user.email.trim().toLowerCase())
+        return { ok: false as const, error: "Sign in with the email used at checkout to activate this card." };
+    }
     if (card.user_id && card.user_id !== context.userId)
       return { ok: false as const, error: "This card is already linked to another account." };
-    const { error } = await supabaseAdmin
+    const { data: updated, error } = await supabaseAdmin
       .from("cards")
       .update({ user_id: context.userId, is_activated: true, link_type: data.linkType, target_url: data.targetUrl })
-      .eq("id", card.id);
-    if (error) return { ok: false as const, error: "Couldn't activate the card. Please try again." };
+      .eq("id", card.id)
+      .eq("status", "assigned")
+      .or(`user_id.is.null,user_id.eq.${context.userId}`)
+      .select("id");
+    if (error || !updated?.length) return { ok: false as const, error: "Couldn't activate the card. Please try again." };
     return { ok: true as const };
   });
 

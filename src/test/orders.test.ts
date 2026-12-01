@@ -21,17 +21,35 @@ describe("order rules", () => {
   });
 });
 
-import { canSubmitPayment, hasBankDetails, PAYMENT_DETAILS, PAYMENT_REF_PATTERN, upiPayLink } from "@/lib/payment";
+import { hasBankDetails, PAYMENT_DETAILS, PAYMENT_REF_PATTERN, PAYMENT_STATUSES, upiPayLink } from "@/lib/payment";
+import { orderSchema, trackingSchema, normalizePhone } from "@/lib/order-rules";
 describe("manual payment", () => {
-  it("customer can submit a reference only when unpaid or rejected", () => {
-    expect(canSubmitPayment("pending")).toBe(true);
-    expect(canSubmitPayment("rejected")).toBe(true);
-    expect(canSubmitPayment("awaiting_approval")).toBe(false);
-    expect(canSubmitPayment("paid")).toBe(false);
+  it("uses only pending approval, approved and rejected states", () => {
+    expect(PAYMENT_STATUSES).toEqual(["pending_approval", "approved", "rejected"]);
   });
   it("validates UTR format", () => {
     expect(PAYMENT_REF_PATTERN.test("412345678901")).toBe(true);
     expect(PAYMENT_REF_PATTERN.test("12 3")).toBe(false);
+  });
+});
+
+const checkout = { product: "Google Review Card", quantity: 2, customerName: "Approval Test", customerEmail: "buyer@example.com", phone: "9876543210", shippingAddress: "123 Test Street", city: "Delhi", state: "Delhi", pincode: "110001", utrNumber: "412345678901" };
+describe("approval checkout", () => {
+  it("requires a UTR before accepting an order", () => {
+    expect(orderSchema.safeParse(checkout).success).toBe(true);
+    expect(orderSchema.safeParse({ ...checkout, utrNumber: "" }).success).toBe(false);
+  });
+  it("requires city, state and six-digit Indian pincode", () => {
+    expect(orderSchema.safeParse({ ...checkout, city: "" }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...checkout, state: "" }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...checkout, pincode: "11000" }).success).toBe(false);
+    expect(orderSchema.safeParse({ ...checkout, pincode: "110001" }).success).toBe(true);
+  });
+  it("accepts exact phone or UTR tracking, not wildcard searches", () => {
+    expect(normalizePhone("+91 98765-43210")).toBe("919876543210");
+    expect(trackingSchema.safeParse({ type: "phone", value: "9876543210" }).success).toBe(true);
+    expect(trackingSchema.safeParse({ type: "utr", value: "412345678901" }).success).toBe(true);
+    expect(trackingSchema.safeParse({ type: "utr", value: "%12345" }).success).toBe(false);
   });
 });
 

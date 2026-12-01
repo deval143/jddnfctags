@@ -22,6 +22,20 @@
       "when": 1796128896477,
       "tag": "0002_orders_manual_payment",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796131120952,
+      "tag": "0003_manual_approval_card_assignment",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796131245484,
+      "tag": "0004_protect_card_assignment_fields",
+      "breakpoints": true
     }
   ]
 }

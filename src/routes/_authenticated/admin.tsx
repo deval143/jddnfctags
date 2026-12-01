@@ -2,11 +2,13 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
+import { Copy, QrCode, Download } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } from "@/lib/admin.functions";
@@ -15,7 +17,7 @@ import { cardQrUrl } from "@/lib/admin";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — TapLink" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin — TapLink" }, { name: "description", content: "Approve payments, assign Card IDs and manage TapLink orders." }, { property: "og:title", content: "Admin — TapLink" }, { property: "og:description", content: "Manage payments and card inventory." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   beforeLoad: async () => {
     const r = await checkAdmin();
     if (!r.admin) throw redirect({ to: "/" });
@@ -29,10 +31,10 @@ function Admin() {
       <p className="text-sm font-semibold uppercase tracking-widest text-primary">Admin</p>
       <h1 className="font-display text-4xl font-bold">Control room</h1>
       <Tabs defaultValue="generate" className="mt-8">
-        <TabsList>
-          <TabsTrigger value="generate">Batch Generator</TabsTrigger>
-          <TabsTrigger value="cards">Manage Cards</TabsTrigger>
-          <TabsTrigger value="orders">Customer Orders</TabsTrigger>
+        <TabsList className="grid h-auto w-full max-w-lg grid-cols-3">
+          <TabsTrigger value="generate" className="min-w-0 whitespace-normal text-xs sm:text-sm">Batch Generator</TabsTrigger>
+          <TabsTrigger value="cards" className="min-w-0 whitespace-normal text-xs sm:text-sm">Manage Cards</TabsTrigger>
+          <TabsTrigger value="orders" className="min-w-0 whitespace-normal text-xs sm:text-sm">Customer Orders</TabsTrigger>
         </TabsList>
         <TabsContent value="generate"><Generator /></TabsContent>
         <TabsContent value="cards"><CardsTab /></TabsContent>
@@ -113,7 +115,7 @@ function CardsTab() {
             {rows.map((c) => (
               <TableRow key={c.card_id}>
                 <TableCell className="font-mono font-bold">{c.card_id}</TableCell>
-                <TableCell><Badge variant={c.is_activated ? "default" : "secondary"}>{c.is_activated ? "Activated" : "Unactivated"}</Badge></TableCell>
+                <TableCell><Badge variant={c.is_activated ? "default" : "secondary"}>{c.is_activated ? "Activated" : c.status === "assigned" ? "Assigned" : "Available"}</Badge></TableCell>
                 <TableCell>{c.owner_email || "—"}</TableCell>
                 <TableCell>{c.link_type ?? "—"}</TableCell>
                 <TableCell className="max-w-xs truncate">{c.target_url ?? "—"}</TableCell>
@@ -128,6 +130,9 @@ function CardsTab() {
 }
 
 function OrdersTab() {
+  const [qrIds, setQrIds] = useState<string[]>([]);
+  // Shipping labels must use the customer-facing site, never an editor preview address.
+  const base = "https://jddnfctags.lovable.app";
   const fn = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({ queryKey: ["admin-orders"], queryFn: () => fn() });
   const qc = useQueryClient();
@@ -137,32 +142,34 @@ function OrdersTab() {
     onSuccess: (_r, v) => {
       toast.success(v.decision === "approve" ? "Payment approved" : "Payment rejected");
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      qc.invalidateQueries({ queryKey: ["admin-cards"] });
     },
     onError: () => toast.error("Couldn't update the order"),
   });
   return (
-    <div className="mt-6 rounded-3xl border bg-card">
+    <div className="mt-6 overflow-hidden rounded-lg border bg-card">
       {isPending && <p className="p-6 text-muted-foreground">Loading…</p>}
       {error && <p className="p-6 text-destructive">Couldn't load orders.</p>}
       {data?.length === 0 && <p className="p-6 text-muted-foreground">No orders yet.</p>}
       {!!data?.length && (
         <Table>
-          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead><TableHead>Txn ID / UTR</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead><TableHead>UTR Number</TableHead><TableHead>Assigned Card IDs</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
           <TableBody>
             {data.map((o) => (
               <TableRow key={o.id}>
                 <TableCell>{new Date(o.created_at).toLocaleDateString()}</TableCell>
                 <TableCell>{o.customer_name}<div className="text-xs text-muted-foreground">{o.customer_email}</div></TableCell>
                 <TableCell>{o.phone ?? "—"}</TableCell>
-                <TableCell className="max-w-xs whitespace-pre-line">{o.shipping_address ?? "—"}</TableCell>
+                <TableCell className="min-w-48 max-w-xs whitespace-pre-line">{[o.shipping_address, o.city, o.state, o.pincode].filter(Boolean).join(", ") || "—"}</TableCell>
                 <TableCell>{o.product} × {o.quantity}</TableCell>
                 <TableCell>{o.amount === null ? "—" : `₹${o.amount}`}</TableCell>
-                <TableCell><Badge variant={o.payment_status === "paid" ? "default" : o.payment_status === "rejected" ? "destructive" : "secondary"}>{PAYMENT_STATUS_LABEL[o.payment_status] ?? o.payment_status}</Badge></TableCell>
-                <TableCell className="font-mono text-xs">{o.payment_reference ?? "—"}</TableCell>
+                <TableCell><Badge variant={o.payment_status === "approved" ? "default" : o.payment_status === "rejected" ? "destructive" : "secondary"}>{PAYMENT_STATUS_LABEL[o.payment_status] ?? o.payment_status}</Badge></TableCell>
+                <TableCell className="font-mono text-xs">{o.utr_number ?? "—"}</TableCell>
+                <TableCell className="min-w-40">{o.assigned_card_ids?.length ? <div className="space-y-2"><p className="max-w-52 break-words font-mono text-xs font-semibold">{o.assigned_card_ids.join(", ")}</p><div className="flex gap-1"><Button size="icon" variant="outline" title="Copy Card IDs" aria-label={`Copy Card IDs for ${o.customer_name}`} onClick={async () => { try { await navigator.clipboard.writeText((o.assigned_card_ids ?? []).join("\n")); toast.success("Card IDs copied"); } catch { toast.error("Couldn't copy Card IDs"); } }}><Copy className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => setQrIds(o.assigned_card_ids ?? [])}><QrCode className="mr-1 size-4" />View QR</Button></div></div> : "Not assigned"}</TableCell>
                 <TableCell>
-                  {o.payment_status === "awaiting_approval" ? (
+                  {o.payment_status === "pending_approval" ? (
                     <div className="flex gap-2">
-                      <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "approve" })}>Approve</Button>
+                      <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "approve" })}>Approve Payment</Button>
                       <Button size="sm" variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "reject" })}>Reject</Button>
                     </div>
                   ) : "—"}
@@ -172,6 +179,7 @@ function OrdersTab() {
           </TableBody>
         </Table>
       )}
+      <Dialog open={qrIds.length > 0} onOpenChange={(open) => { if (!open) setQrIds([]); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>Assigned cards</DialogTitle><DialogDescription>QR codes for this order, ready for shipping.</DialogDescription></DialogHeader><div className="grid grid-cols-2 gap-4">{qrIds.map((id) => <QrTile key={id} id={id} base={base} />)}</div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={async () => { try { downloadBlob(await buildPdf(qrIds, base), "assigned-cards.pdf"); } catch { toast.error("Couldn't download QR sheet"); } }}><Download className="mr-2 size-4" />PDF</Button><Button variant="outline" onClick={async () => { try { downloadBlob(await buildPng(qrIds, base), "assigned-cards.png"); } catch { toast.error("Couldn't download QR sheet"); } }}><Download className="mr-2 size-4" />PNG</Button><Button variant="outline" onClick={() => downloadBlob(buildCsv(qrIds, base), "assigned-cards.csv")}>CSV</Button></div></DialogContent></Dialog>
     </div>
   );
 }

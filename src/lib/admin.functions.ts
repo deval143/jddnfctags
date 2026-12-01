@@ -42,7 +42,7 @@ export const listAllCards = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const db = await assertAdmin(context.userId);
     const { data: cards, error } = await db
-      .from("cards").select("card_id, is_activated, link_type, target_url, user_id, created_at").order("created_at", { ascending: false }).limit(5000);
+      .from("cards").select("card_id, is_activated, status, order_id, link_type, target_url, user_id, created_at").order("created_at", { ascending: false }).limit(5000);
     if (error) throw new Error("Couldn't load cards");
     const emails = new Map<string, string>();
     for (let page = 1; page <= 20; page++) {
@@ -68,15 +68,8 @@ export const reviewPayment = createServerFn({ method: "POST" })
     z.object({ orderId: z.string().uuid(), decision: z.enum(["approve", "reject"]) }).parse(d),
   )
   .handler(async ({ data, context }) => {
-    await assertAdmin(context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("orders")
-      .update({
-        payment_status: data.decision === "approve" ? "paid" : "rejected",
-        payment_reviewed_at: new Date().toISOString(),
-      })
-      .eq("id", data.orderId);
+    const db = await assertAdmin(context.userId);
+    const { data: assignedCardIds, error } = await db.rpc("review_order_payment", { p_order_id: data.orderId, p_decision: data.decision });
     if (error) throw new Error("Couldn't update the order");
-    return { ok: true };
+    return { ok: true, assignedCardIds: assignedCardIds ?? [] };
   });

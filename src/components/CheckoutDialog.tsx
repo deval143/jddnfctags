@@ -1,256 +1,78 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { createOrder, submitPaymentReference } from "@/lib/orders.functions";
-import { hasBankDetails, PAYMENT_DETAILS, PAYMENT_REF_PATTERN, upiPayLink } from "@/lib/payment";
+import { createOrder } from "@/lib/orders.functions";
+import { PAYMENT_DETAILS, upiPayLink } from "@/lib/payment";
+import { orderSchema } from "@/lib/order-rules";
 import { MAX_QUANTITY, type Product } from "@/lib/products";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
-
+const initial = { customerName: "", customerEmail: "", phone: "", shippingAddress: "", city: "", state: "", pincode: "", utrNumber: "" };
 export function CheckoutDialog({ product }: { product: Product }) {
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [details, setDetails] = useState(initial);
   const [quantity, setQuantity] = useState(1);
   const [submitting, setSubmitting] = useState(false);
-  const placeOrder = useServerFn(createOrder);
   const [placed, setPlaced] = useState<{ orderId: string; amount: number } | null>(null);
-
+  const [qr, setQr] = useState("");
+  const placeOrder = useServerFn(createOrder);
   const total = product.price * quantity;
-
+  // Static payee QR: customers enter the displayed amount in their UPI app.
+  useEffect(() => { QRCode.toDataURL(`upi://pay?${new URLSearchParams({ pa: PAYMENT_DETAILS.upiId, pn: PAYMENT_DETAILS.payeeName, cu: "INR" })}`, { width: 400, margin: 2 }).then(setQr).catch(() => setQr("")); }, []);
+  function close(next: boolean) {
+    setOpen(next);
+    if (!next && placed) { setPlaced(null); setDetails(initial); setQuantity(1); }
+  }
   async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (submitting) return;
+    event.preventDefault(); if (submitting) return;
+    const parsed = orderSchema.safeParse({ ...details, quantity, product: product.name });
+    if (!parsed.success) { toast.error(parsed.error.issues[0]?.message ?? "Check the order details."); return; }
     setSubmitting(true);
     try {
-      const result = await placeOrder({
-        data: {
-          product: product.name,
-          quantity,
-          customerName: name,
-          customerEmail: email,
-          phone,
-          shippingAddress: address,
-        },
-      });
-      if (result.ok) {
-        setPlaced({ orderId: result.orderId, amount: result.amount });
-      } else {
-        toast.error(result.error);
-      }
-    } catch {
-      toast.error("Please check the details and try again.");
-    } finally {
-      setSubmitting(false);
-    }
+      const result = await placeOrder({ data: parsed.data });
+      if (result.ok) setPlaced({ orderId: result.orderId, amount: result.amount });
+      else toast.error(result.error);
+    } catch { toast.error("Couldn't submit the order. Please try again."); }
+    finally { setSubmitting(false); }
   }
-
-  function onOpenChange(next: boolean) {
-    setOpen(next);
-    if (!next && placed) {
-      setPlaced(null);
-      setName("");
-      setEmail("");
-      setPhone("");
-      setAddress("");
-      setQuantity(1);
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <Button className="mt-4 rounded-full" onClick={() => setOpen(true)}>
-        Buy Now
-      </Button>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
-        {placed ? (
-          <PaymentStep orderId={placed.orderId} amount={placed.amount} onDone={() => onOpenChange(false)} />
-        ) : (
-        <>
-        <DialogHeader>
-          <DialogTitle>{product.name}</DialogTitle>
-          <DialogDescription>
-            {inr(product.price)} each · free shipping across India. Pay by UPI or bank transfer on the next step.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="co-name">Full name</Label>
-            <Input
-              id="co-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              autoComplete="name"
-              required
-            />
+  const field = (key: keyof typeof initial, label: string, type = "text", autoComplete = "off") => <div className="space-y-2"><Label htmlFor={`co-${key}`}>{label}</Label><Input id={`co-${key}`} type={type} value={details[key]} onChange={(e) => setDetails((d) => ({ ...d, [key]: e.target.value }))} autoComplete={autoComplete} required /></div>;
+  return <Dialog open={open} onOpenChange={close}>
+    <Button className="mt-4 rounded-full" onClick={() => setOpen(true)}>Buy Now</Button>
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      {placed ? <div className="space-y-5 py-4">
+        <CheckCircle2 className="mx-auto size-12 text-primary" />
+        <DialogHeader><DialogTitle>Order submitted!</DialogTitle><DialogDescription>Order submitted! Once we verify your payment, your Card ID will be assigned and ready to activate.</DialogDescription></DialogHeader>
+        <p className="text-center text-sm">Order {placed.orderId.slice(0, 8).toUpperCase()} · {inr(placed.amount)} · Pending approval</p>
+        <Button className="w-full" onClick={() => close(false)}>Done</Button>
+      </div> : <>
+        <DialogHeader><DialogTitle>{product.name}</DialogTitle><DialogDescription>{inr(product.price)} each · Free shipping across India</DialogDescription></DialogHeader>
+        <form onSubmit={submit} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
+          <div className="space-y-4">
+            {field("customerName", "Name", "text", "name")}
+            <div className="grid gap-4 sm:grid-cols-2">{field("phone", "Phone", "tel", "tel")}{field("customerEmail", "Email", "email", "email")}</div>
+            <div className="space-y-2"><Label htmlFor="co-address">Full Address</Label><Textarea id="co-address" value={details.shippingAddress} onChange={(e) => setDetails((d) => ({ ...d, shippingAddress: e.target.value }))} autoComplete="street-address" required /></div>
+            <div className="grid grid-cols-2 gap-4">{field("city", "City", "text", "address-level2")}{field("state", "State", "text", "address-level1")}</div>
+            <div className="grid grid-cols-2 gap-4">{field("pincode", "Pincode", "text", "postal-code")}<div className="space-y-2"><Label htmlFor="co-qty">Quantity</Label><Input id="co-qty" type="number" min={1} max={MAX_QUANTITY} step={1} value={quantity} onChange={(e) => setQuantity(Number(e.target.value))} required /></div></div>
           </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="co-email">Email</Label>
-              <Input
-                id="co-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="co-phone">Phone</Label>
-              <Input
-                id="co-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                autoComplete="tel"
-                required
-              />
-            </div>
+          <div className="space-y-4 border-t pt-4 md:border-t-0 md:border-l md:pl-6 md:pt-0">
+            <div className="flex items-baseline justify-between gap-2"><span className="text-sm">Total to pay</span><strong className="font-display text-2xl">{inr(total)}</strong></div>
+            <div className="mx-auto max-w-56">{qr ? <img src={qr} alt="UPI payment QR code" className="aspect-square w-full rounded-lg" /> : <div className="aspect-square animate-pulse bg-muted" />}</div>
+            <div className="flex items-center justify-between gap-1"><span className="break-all font-mono text-xs">{PAYMENT_DETAILS.upiId}</span><Button type="button" variant="ghost" size="icon" aria-label="Copy UPI ID" title="Copy UPI ID" onClick={async () => { try { await navigator.clipboard.writeText(PAYMENT_DETAILS.upiId); toast.success("UPI ID copied"); } catch { toast.error("Couldn't copy UPI ID"); } }}><Copy className="size-4" /></Button></div>
+            <p className="text-xs text-muted-foreground">Scan and pay {inr(total)}, then enter your payment reference.</p>
+            <Button asChild variant="outline" className="w-full"><a href={upiPayLink(total)}>Open UPI app</a></Button>
+            {PAYMENT_DETAILS.bank && <dl className="space-y-1 break-all text-sm"><dt>Bank account</dt><dd>{PAYMENT_DETAILS.bank.accountName}</dd><dd>{PAYMENT_DETAILS.bank.accountNumber}</dd><dd>{PAYMENT_DETAILS.bank.ifsc} · {PAYMENT_DETAILS.bank.bankName}</dd></dl>}
+            {field("utrNumber", "UPI Transaction ID / UTR Number")}
+            <Button type="submit" className="w-full" disabled={submitting || quantity < 1 || quantity > MAX_QUANTITY}>{submitting ? "Submitting…" : "Submit order"}</Button>
           </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="co-address">Shipping address</Label>
-            <Textarea
-              id="co-address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              placeholder="House / flat, street, city, state, PIN code"
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="co-qty">Quantity</Label>
-            <Input
-              id="co-qty"
-              type="number"
-              min={1}
-              max={MAX_QUANTITY}
-              step={1}
-              value={quantity}
-              onChange={(e) => setQuantity(Math.floor(Number(e.target.value) || 1))}
-              required
-            />
-          </div>
-
-          <div className="flex items-baseline justify-between rounded-2xl bg-secondary px-4 py-3">
-            <span className="text-sm text-muted-foreground">
-              {quantity} × {inr(product.price)}
-            </span>
-            <span className="font-display text-2xl font-bold">{inr(total)}</span>
-          </div>
-
-          <DialogFooter>
-            <Button type="submit" className="w-full rounded-full" disabled={submitting}>
-              {submitting ? "Placing order…" : `Continue to payment · ${inr(total)}`}
-            </Button>
-          </DialogFooter>
         </form>
-        </>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PaymentStep({ orderId, amount, onDone }: { orderId: string; amount: number; onDone: () => void }) {
-  const [qr, setQr] = useState<string | null>(null);
-  const [reference, setReference] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const submitRef = useServerFn(submitPaymentReference);
-  const link = upiPayLink(amount, orderId);
-  const orderCode = orderId.slice(0, 8).toUpperCase();
-
-  useEffect(() => {
-    QRCode.toDataURL(link, { width: 480, margin: 1 }).then(setQr).catch(() => setQr(null));
-  }, [link]);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!PAYMENT_REF_PATTERN.test(reference.trim())) {
-      toast.error("Enter the 6–30 character transaction ID / UTR from your payment app.");
-      return;
-    }
-    setSaving(true);
-    try {
-      const r = await submitRef({ data: { orderId, reference: reference.trim() } });
-      if (r.ok) setSubmitted(true);
-      else toast.error(r.error);
-    } catch {
-      toast.error("Couldn't save your payment. Please try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  if (submitted) {
-    return (
-      <div className="space-y-4 py-4 text-center">
-        <DialogHeader>
-          <DialogTitle>Payment submitted</DialogTitle>
-          <DialogDescription>
-            Order {orderCode} · {inr(amount)}. We'll verify your payment and confirm the order shortly.
-          </DialogDescription>
-        </DialogHeader>
-        <Button className="w-full rounded-full" onClick={onDone}>Done</Button>
-      </div>
-    );
-  }
-
-  const b = PAYMENT_DETAILS.bank;
-  return (
-    <div className="space-y-4">
-      <DialogHeader>
-        <DialogTitle>Pay {inr(amount)}</DialogTitle>
-        <DialogDescription>
-          Order {orderCode} is saved.
-          {hasBankDetails()
-            ? " Scan with any UPI app, or transfer to the bank account below."
-            : " Scan the QR with any UPI app to pay."}
-        </DialogDescription>
-      </DialogHeader>
-
-      <div className="flex flex-col items-center gap-2 rounded-2xl border bg-white p-4">
-        {qr ? <img src={qr} alt="UPI payment QR code" className="h-52 w-52" /> : <div className="h-52 w-52 animate-pulse rounded-lg bg-muted" />}
-        <p className="font-mono text-sm text-black">{PAYMENT_DETAILS.upiId}</p>
-        <a href={link} className="text-sm font-medium text-primary underline sm:hidden">Open in UPI app</a>
-      </div>
-
-      {b && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm">
-          <dt className="text-muted-foreground">Account name</dt><dd className="font-medium">{b.accountName}</dd>
-          <dt className="text-muted-foreground">Account no.</dt><dd className="font-mono">{b.accountNumber}</dd>
-          <dt className="text-muted-foreground">IFSC</dt><dd className="font-mono">{b.ifsc}</dd>
-          <dt className="text-muted-foreground">Bank</dt><dd>{b.bankName}</dd>
-        </dl>
-      )}
-
-      <form onSubmit={submit} className="space-y-2">
-        <Label htmlFor="co-ref">Transaction ID / UTR</Label>
-        <Input id="co-ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="e.g. 412345678901" required />
-        <Button type="submit" className="w-full rounded-full" disabled={saving}>
-          {saving ? "Submitting…" : "I've paid — submit for approval"}
-        </Button>
-      </form>
-    </div>
-  );
+      </>}
+    </DialogContent>
+  </Dialog>;
 }
