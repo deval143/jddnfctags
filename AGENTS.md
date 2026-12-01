@@ -33,3 +33,7 @@ use the editor.
 - Card lookups, activation and "find my login" run in server functions (src/lib/cards.functions.ts) with the admin client; why: owner ids and emails must never reach anonymous visitors.
 - Owners read/update their own cards directly via RLS (user_id = auth.uid()); no insert/delete from the client — cards are pre-created inventory.
 - Destination links must start with https:// or upi:// (URL_PATTERN in src/lib/cards.ts); why: blocks javascript: redirects.
+
+## Admin
+- /admin access = email in ADMIN_EMAILS (src/lib/admin.ts), re-checked in every admin server function (src/lib/admin.functions.ts); why: route guards only hide UI.
+- Orders table has RLS with no client policies; read only via admin server functions.

@@ -45,6 +45,46 @@ export type Database = {
         }
         Relationships: []
       }
+      orders: {
+        Row: {
+          amount: number | null
+          created_at: string
+          customer_email: string | null
+          customer_name: string
+          id: string
+          payment_status: string
+          phone: string | null
+          product: string
+          quantity: number
+          shipping_address: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name: string
+          id?: string
+          payment_status?: string
+          phone?: string | null
+          product: string
+          quantity?: number
+          shipping_address?: string | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          customer_email?: string | null
+          customer_name?: string
+          id?: string
+          payment_status?: string
+          phone?: string | null
+          product?: string
+          quantity?: number
+          shipping_address?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
