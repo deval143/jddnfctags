@@ -1,15 +1,23 @@
 // Manual payment details shown to customers at checkout.
-// SAMPLE VALUES — replace with the business's real UPI ID and bank account.
-export const PAYMENT_DETAILS = {
-  upiId: "taplink@okaxis",
-  payeeName: "TapLink",
-  bank: {
-    accountName: "TapLink",
-    accountNumber: "000000000000",
-    ifsc: "XXXX0000000",
-    bankName: "Your Bank",
-  },
+// The UPI ID is the business owner's real one; bank-transfer details are not
+// supplied yet, so the bank block stays hidden until they are filled in.
+export type BankDetails = {
+  accountName: string;
+  accountNumber: string;
+  ifsc: string;
+  bankName: string;
 };
+
+export const PAYMENT_DETAILS = {
+  upiId: "devalgupta80@kotakbank",
+  payeeName: "Deval Gupta",
+  bank: null as BankDetails | null,
+};
+
+/** True when real bank-transfer details have been filled in. */
+export function hasBankDetails(): boolean {
+  return PAYMENT_DETAILS.bank !== null;
+}
 
 export const PAYMENT_STATUSES = ["pending", "awaiting_approval", "paid", "rejected"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];

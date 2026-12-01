@@ -21,7 +21,7 @@ describe("order rules", () => {
   });
 });
 
-import { canSubmitPayment, PAYMENT_REF_PATTERN } from "@/lib/payment";
+import { canSubmitPayment, hasBankDetails, PAYMENT_DETAILS, PAYMENT_REF_PATTERN, upiPayLink } from "@/lib/payment";
 describe("manual payment", () => {
   it("customer can submit a reference only when unpaid or rejected", () => {
     expect(canSubmitPayment("pending")).toBe(true);
@@ -32,5 +32,15 @@ describe("manual payment", () => {
   it("validates UTR format", () => {
     expect(PAYMENT_REF_PATTERN.test("412345678901")).toBe(true);
     expect(PAYMENT_REF_PATTERN.test("12 3")).toBe(false);
+  });
+});
+
+describe("payee details", () => {
+  it("shows the owner's real UPI ID at checkout", () => {
+    expect(PAYMENT_DETAILS.upiId).toBe("devalgupta80@kotakbank");
+    expect(upiPayLink(998, "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee")).toContain("pa=devalgupta80%40kotakbank");
+  });
+  it("hides bank transfer until real account details are added", () => {
+    expect(hasBankDetails()).toBe(false);
   });
 });

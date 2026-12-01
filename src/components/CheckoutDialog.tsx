@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createOrder, submitPaymentReference } from "@/lib/orders.functions";
-import { PAYMENT_DETAILS, PAYMENT_REF_PATTERN, upiPayLink } from "@/lib/payment";
+import { hasBankDetails, PAYMENT_DETAILS, PAYMENT_REF_PATTERN, upiPayLink } from "@/lib/payment";
 import { MAX_QUANTITY, type Product } from "@/lib/products";
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
@@ -221,7 +221,12 @@ function PaymentStep({ orderId, amount, onDone }: { orderId: string; amount: num
     <div className="space-y-4">
       <DialogHeader>
         <DialogTitle>Pay {inr(amount)}</DialogTitle>
-        <DialogDescription>Order {orderCode} is saved. Scan with any UPI app, or transfer to the bank account below.</DialogDescription>
+        <DialogDescription>
+          Order {orderCode} is saved.
+          {hasBankDetails()
+            ? " Scan with any UPI app, or transfer to the bank account below."
+            : " Scan the QR with any UPI app to pay."}
+        </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-col items-center gap-2 rounded-2xl border bg-white p-4">
@@ -230,12 +235,14 @@ function PaymentStep({ orderId, amount, onDone }: { orderId: string; amount: num
         <a href={link} className="text-sm font-medium text-primary underline sm:hidden">Open in UPI app</a>
       </div>
 
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm">
-        <dt className="text-muted-foreground">Account name</dt><dd className="font-medium">{b.accountName}</dd>
-        <dt className="text-muted-foreground">Account no.</dt><dd className="font-mono">{b.accountNumber}</dd>
-        <dt className="text-muted-foreground">IFSC</dt><dd className="font-mono">{b.ifsc}</dd>
-        <dt className="text-muted-foreground">Bank</dt><dd>{b.bankName}</dd>
-      </dl>
+      {b && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 rounded-2xl bg-secondary px-4 py-3 text-sm">
+          <dt className="text-muted-foreground">Account name</dt><dd className="font-medium">{b.accountName}</dd>
+          <dt className="text-muted-foreground">Account no.</dt><dd className="font-mono">{b.accountNumber}</dd>
+          <dt className="text-muted-foreground">IFSC</dt><dd className="font-mono">{b.ifsc}</dd>
+          <dt className="text-muted-foreground">Bank</dt><dd>{b.bankName}</dd>
+        </dl>
+      )}
 
       <form onSubmit={submit} className="space-y-2">
         <Label htmlFor="co-ref">Transaction ID / UTR</Label>
