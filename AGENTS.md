@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Cards app
+- Card lookups, activation and "find my login" run in server functions (src/lib/cards.functions.ts) with the admin client; why: owner ids and emails must never reach anonymous visitors.
+- Owners read/update their own cards directly via RLS (user_id = auth.uid()); no insert/delete from the client — cards are pre-created inventory.
+- Destination links must start with https:// or upi:// (URL_PATTERN in src/lib/cards.ts); why: blocks javascript: redirects.
