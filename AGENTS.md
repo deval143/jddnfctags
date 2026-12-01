@@ -37,3 +37,6 @@ use the editor.
 ## Admin
 - /admin access = email in ADMIN_EMAILS (src/lib/admin.ts), re-checked in every admin server function (src/lib/admin.functions.ts); why: route guards only hide UI.
 - Orders table has RLS with no client policies; read only via admin server functions.
+
+## Orders
+- Order amounts are computed server-side from the catalog (orderAmount in src/lib/products.ts); the browser sends product + quantity only, never a price; why: a buyer must not be able to lower what they pay.

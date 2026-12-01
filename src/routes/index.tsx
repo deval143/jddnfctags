@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { CheckoutDialog } from "@/components/CheckoutDialog";
+import { PRODUCTS } from "@/lib/products";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -15,12 +16,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
-
-const PRODUCTS = [
-  { name: "Google Review Card", price: 499, mrp: 999, tag: "Bestseller", desc: "Customers tap and land straight on your review page. More 5★ reviews, zero friction.", glyph: "★" },
-  { name: "Digital Business Card", price: 799, mrp: 1499, tag: "New", desc: "Share your WhatsApp, Instagram or website with a single tap on any phone.", glyph: "◎" },
-  { name: "QR Standee", price: 649, mrp: 1199, tag: "For counters", desc: "Acrylic counter standee with NFC + QR. Perfect for UPI payments and reviews.", glyph: "▦" },
-];
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
@@ -66,7 +61,7 @@ function Index() {
                 <span className="font-display text-3xl font-bold">{inr(p.price)}</span>
                 <span className="text-sm text-muted-foreground line-through">{inr(p.mrp)}</span>
               </div>
-              <Button className="mt-4 rounded-full" onClick={() => toast.success(`${p.name} — checkout coming soon!`)}>Buy Now</Button>
+              <CheckoutDialog product={p} />
             </article>
           ))}
         </div>
