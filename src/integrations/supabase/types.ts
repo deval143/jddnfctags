@@ -22,6 +22,7 @@ export type Database = {
           is_activated: boolean
           link_type: Database["public"]["Enums"]["link_type"] | null
           order_id: string | null
+          owner_email: string | null
           status: string
           target_url: string | null
           user_id: string | null
@@ -34,6 +35,7 @@ export type Database = {
           is_activated?: boolean
           link_type?: Database["public"]["Enums"]["link_type"] | null
           order_id?: string | null
+          owner_email?: string | null
           status?: string
           target_url?: string | null
           user_id?: string | null
@@ -45,6 +47,7 @@ export type Database = {
           is_activated?: boolean
           link_type?: Database["public"]["Enums"]["link_type"] | null
           order_id?: string | null
+          owner_email?: string | null
           status?: string
           target_url?: string | null
           user_id?: string | null
@@ -134,6 +137,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      activate_owned_card: {
+        Args: {
+          p_card_id: string
+          p_email: string
+          p_link_type: Database["public"]["Enums"]["link_type"]
+          p_target_url: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
+      claim_email_cards: {
+        Args: { p_email: string; p_user_id: string }
+        Returns: undefined
+      }
       review_order_payment: {
         Args: { p_decision: string; p_order_id: string }
         Returns: string[]

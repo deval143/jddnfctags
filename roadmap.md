@@ -1,5 +1,5 @@
-# Manual approval update
-- [x] Checkout with shipping fields, UPI QR, required UTR, and pending approval.
-- [x] Atomic admin approval with inventory assignment and printable QR codes.
-- [x] Public order tracking without exposing shipping or contact details.
-- [x] Verify customer and administrator flows and tests.
+# Login and assigned-card update
+- [ ] Add session-aware Google login, customer email and homepage reminder.
+- [ ] Add checkout Gmail reminder and secure email-based card assignment/linking.
+- [ ] Show ready and active cards on dashboard and assigned cards on activation page.
+- [ ] Test ownership, gift activation, approval and signed-in customer flow.

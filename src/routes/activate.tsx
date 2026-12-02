@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import type { User } from "@supabase/supabase-js";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
+import { useSession } from "@/hooks/use-session";
+import { signInGoogle } from "@/lib/auth";
+import { myCardsOptions } from "@/lib/cards.queries";
+import { ReadyCard } from "@/components/AccountCards";
 import { activateCard, findLogin } from "@/lib/cards.functions";
 import { LINK_TYPES, URL_HINTS, URL_PATTERN, type LinkType } from "@/lib/cards";
 import { GoogleButton } from "@/components/GoogleButton";
@@ -33,49 +34,49 @@ export const Route = createFileRoute("/activate")({
 function Activate() {
   const { code } = Route.useSearch();
   const navigate = useNavigate();
-  const [user, setUser] = useState<User | null>(null);
-  const [ready, setReady] = useState(false);
+  const { user, ready } = useSession();
+  const qc = useQueryClient();
+  const [loggingIn, setLoggingIn] = useState(false);
+  const assigned = useQuery({ ...myCardsOptions(), enabled: ready && !!user });
   const [cardId, setCardId] = useState(code ?? "");
   const [linkType, setLinkType] = useState<LinkType>("Google Review");
   const [url, setUrl] = useState("");
   const activate = useServerFn(activateCard);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => { setUser(data.user); setReady(true); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setUser(s?.user ?? null));
-    return () => sub.subscription.unsubscribe();
-  }, []);
 
   const m = useMutation({
     mutationFn: () => activate({ data: { cardId, linkType, targetUrl: url } }),
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.error); return; }
       toast.success("Card activated! Tap it to try.");
+      qc.invalidateQueries({ queryKey: ["my-cards"] });
       navigate({ to: "/dashboard" });
     },
     onError: () => toast.error("Something went wrong. Check your details."),
   });
 
   const signIn = async () => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.href });
-    if (r.error) toast.error("Google sign-in failed. Please try again.");
+    setLoggingIn(true);
+    try { await signInGoogle(); } catch { toast.error("Google sign-in failed. Please try again."); }
+    finally { setLoggingIn(false); }
   };
 
   const valid = cardId.trim().length > 0 && URL_PATTERN.test(url.trim());
 
   return (
-    <main className="mx-auto grid max-w-5xl gap-8 px-4 py-12 lg:grid-cols-[1.4fr_1fr]">
-      <section className="rounded-3xl border bg-card p-8 shadow-sm">
+    <main className="mx-auto max-w-5xl px-4 py-12">
+      {user && <section className="mb-10"><h2 className="mb-4 font-display text-2xl font-bold">Ready to Activate</h2><div className="space-y-4">{assigned.isPending ? <p className="text-sm text-muted-foreground">Loading your assigned cards…</p> : assigned.isError ? <p role="alert" className="text-sm text-destructive">Couldn't load your cards. <Button variant="outline" onClick={() => assigned.refetch()}>Try again</Button></p> : assigned.data?.filter((card) => !card.is_activated).length ? assigned.data.filter((card) => !card.is_activated).map((card) => <ReadyCard key={card.id} card={card} />) : <p className="text-sm text-muted-foreground">No assigned cards waiting for activation.</p>}</div></section>}
+      <div className="grid gap-8 lg:grid-cols-[1.4fr_1fr]">
+      <section>
         <p className="text-sm font-semibold uppercase tracking-widest text-primary">Activate</p>
         <h1 className="font-display text-4xl font-bold">Bring your card to life</h1>
 
         <Step n={1} title="Sign in with Google" done={!!user}>
           {!ready ? <p className="text-sm text-muted-foreground">Checking…</p> : user ? (
             <p className="text-sm">Signed in as <span className="font-semibold">{user.email}</span></p>
-          ) : <GoogleButton onClick={signIn} />}
+          ) : <GoogleButton onClick={signIn} disabled={loggingIn} />}
         </Step>
 
-        <Step n={2} title="Link your card" done={false}>
+        <Step n={2} title="Have a gift card or different Card ID? Enter it manually" done={false}>
           <form className={`space-y-4 ${user ? "" : "pointer-events-none opacity-40"}`} onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
             <div className="space-y-1.5">
               <Label htmlFor="cardId">Card ID</Label>
@@ -99,6 +100,7 @@ function Activate() {
         </Step>
       </section>
       <FindLogin initial={code ?? ""} />
+      </div>
     </main>
   );
 }

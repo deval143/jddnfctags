@@ -1,7 +1,7 @@
 export const LINK_TYPES = ["Google Review", "WhatsApp", "UPI", "Instagram", "Custom"] as const;
 export type LinkType = (typeof LINK_TYPES)[number];
 
-export const URL_PATTERN = /^(https?:\/\/|upi:\/\/)\S+$/i;
+export const URL_PATTERN = /^(https:\/\/|upi:\/\/)\S+$/i;
 
 export function normalizeCardId(raw: string): string {
   return raw.trim().toUpperCase();

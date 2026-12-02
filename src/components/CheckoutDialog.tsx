@@ -42,7 +42,7 @@ export function CheckoutDialog({ product }: { product: Product }) {
     } catch { toast.error("Couldn't submit the order. Please try again."); }
     finally { setSubmitting(false); }
   }
-  const field = (key: keyof typeof initial, label: string, type = "text", autoComplete = "off") => <div className="space-y-2"><Label htmlFor={`co-${key}`}>{label}</Label><Input id={`co-${key}`} type={type} value={details[key]} onChange={(e) => setDetails((d) => ({ ...d, [key]: e.target.value }))} autoComplete={autoComplete} required /></div>;
+  const field = (key: keyof typeof initial, label: string, type = "text", autoComplete = "off") => <div className="space-y-2"><Label htmlFor={`co-${key}`}>{label}</Label><Input id={`co-${key}`} type={type} value={details[key]} onChange={(e) => setDetails((d) => ({ ...d, [key]: e.target.value }))} autoComplete={autoComplete} required aria-describedby={key === "customerEmail" ? "checkout-email-reminder" : undefined} />{key === "customerEmail" && <p id="checkout-email-reminder" className="text-xs leading-relaxed text-muted-foreground">Use the same Gmail you will use to log in — your Card ID will automatically appear in your account once payment is approved.</p>}</div>;
   return <Dialog open={open} onOpenChange={close}>
     <Button className="mt-4 rounded-full" onClick={() => setOpen(true)}>Buy Now</Button>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">

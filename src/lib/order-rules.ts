@@ -7,7 +7,7 @@ export const orderSchema = z.object({
   product: z.enum(PRODUCT_NAMES),
   quantity: z.number().int().min(1).max(MAX_QUANTITY),
   customerName: z.string().trim().min(2).max(80),
-  customerEmail: z.string().trim().email().max(160),
+  customerEmail: z.string().trim().email().max(160).transform((email) => email.toLowerCase()),
   phone: z.string().trim().regex(/^[+]?\d[\d\s-]{7,19}$/),
   shippingAddress: z.string().trim().min(10).max(400),
   city: z.string().trim().min(2).max(80),

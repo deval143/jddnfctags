@@ -74,9 +74,15 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-google-background: var(--google-background);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
 }
 
 :root {
+  --google-background: #FFFFFF;
+  --google-foreground: #1F1F1F;
+  --google-border: #747775;
   --radius: 0.625rem;
   --background: oklch(0.985 0.008 85);
   --foreground: oklch(0.2 0.03 260);
@@ -113,6 +119,9 @@
 }
 
 .dark {
+  --google-background: #131314;
+  --google-foreground: #E3E3E3;
+  --google-border: #8E918F;
   color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
@@ -163,3 +172,12 @@
     font-family: var(--font-sans);
   }
 }
+
+.google-sign-in {
+  background: var(--google-background);
+  color: var(--google-foreground);
+  border-color: var(--google-border);
+  font-family: "Google Sans", var(--font-sans);
+  line-height: 20px;
+}
+.google-sign-in:hover { background: var(--google-background); filter: brightness(0.96); }

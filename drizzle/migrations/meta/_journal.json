@@ -36,6 +36,13 @@
       "when": 1796131245484,
       "tag": "0004_protect_card_assignment_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796187768005,
+      "tag": "0005_email_owned_card_activation",
+      "breakpoints": true
     }
   ]
 }

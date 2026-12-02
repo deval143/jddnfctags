@@ -11,6 +11,12 @@ import {
 import { useEffect, useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import type { User } from "@supabase/supabase-js";
+import { SessionContext } from "@/hooks/use-session";
+import { signInGoogle } from "@/lib/auth";
+import { GoogleButton } from "@/components/GoogleButton";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -98,6 +104,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
@@ -125,18 +132,34 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
+  const [loggingIn, setLoggingIn] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true); });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      setSignedIn(!!session);
+      setUser(session?.user ?? null);
+      setReady(true);
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       router.invalidate();
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });
     return () => sub.subscription.unsubscribe();
   }, [router, queryClient]);
+
+  useEffect(() => {
+    if (user && sessionStorage.getItem("taplink-login-destination") === "/dashboard") {
+      sessionStorage.removeItem("taplink-login-destination");
+      router.navigate({ to: "/dashboard", replace: true });
+    }
+  }, [user, router]);
+
+  const login = async () => {
+    setLoggingIn(true);
+    try { await signInGoogle(); } catch { toast.error("Google sign-in failed. Please try again."); }
+    finally { setLoggingIn(false); }
+  };
 
   const signOut = async () => {
     await queryClient.cancelQueries();
@@ -147,13 +170,17 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <SessionContext.Provider value={{ user, ready }}>
       <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="font-display text-2xl font-extrabold">Tap<span className="text-primary">Link</span></Link>
-          <nav className="flex items-center gap-4 text-sm font-medium">
-            <Link to="/activate" className="hover:text-primary">Activate</Link>
-            {signedIn && <Link to="/dashboard" className="hover:text-primary">My cards</Link>}
-            {signedIn && <button onClick={signOut} className="text-muted-foreground hover:text-foreground">Sign out</button>}
+          <nav className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium sm:gap-3">
+            <Button asChild variant="ghost"><Link to="/activate">Activate Card</Link></Button>
+            {user ? <>
+              <span className="max-w-48 truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
+              <Button asChild variant="outline"><Link to="/dashboard">My Cards</Link></Button>
+              <Button variant="ghost" onClick={signOut}>Logout</Button>
+            </> : <GoogleButton onClick={login} disabled={!ready || loggingIn} label="Login with Google" />}
           </nav>
         </div>
       </header>
@@ -161,6 +188,7 @@ function RootComponent() {
       <Outlet />
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">© TapLink · Smart cards for Indian businesses</footer>
       <Toaster />
+      </SessionContext.Provider>
     </QueryClientProvider>
   );
 }

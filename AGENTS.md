@@ -42,4 +42,7 @@ use the editor.
 - Order amounts are computed server-side from the catalog (orderAmount in src/lib/products.ts); the browser sends product + quantity only, never a price; why: a buyer must not be able to lower what they pay.
 - Checkout submits shipping fields and UTR together with no assigned cards; reviewPayment calls the service-role-only review_order_payment RPC to lock the order, reserve inventory, generate shortages and approve atomically; why: repeated or concurrent approvals must never duplicate assignments.
 - Order-assigned cards can be activated only by a verified account matching the checkout email; why: publicly tracked Card IDs are identifiers, not proof of ownership.
+- Approved-card owner emails are set inside the assignment transaction; verified-email linking and manual activation use service-only atomic RPCs, with ordinary reads still under owner RLS; why: email matches must not permit card takeovers or expose other buyers.
+- Root session context owns the only auth subscriber and consumes a fixed dashboard return marker after Google login; why: public activation and navigation share consistent session state without protected OAuth callbacks.
+- Dashboard and activation share the account-card controls and query; why: approved cards and link changes stay consistent across both screens.
 - Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.

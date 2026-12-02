@@ -23,6 +23,7 @@ const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 function Index() {
   return (
     <main>
+      <div className="border-b bg-secondary px-4 py-3 text-center text-sm text-secondary-foreground">Already ordered? Log in with the same Gmail used at checkout to activate your assigned card.</div>
       <section className="relative overflow-hidden">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 lg:grid-cols-2">
           <div>
