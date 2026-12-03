@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { trackOrder } from "@/lib/orders.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
+import { ShippingInfo } from "@/components/ShippingInfo";
 
 export function TrackOrderDialog() {
   const [open, setOpen] = useState(false);
@@ -42,6 +43,7 @@ export function TrackOrderDialog() {
         {order.payment_status === "approved" && order.assigned_card_ids?.map((id) => <div key={id} className="flex items-center justify-between gap-3"><span className="font-mono font-bold">{id}</span><Button asChild size="sm"><Link to="/activate" search={{ code: id }}>Activate Now</Link></Button></div>)}
         {order.payment_status === "approved" && !!order.assigned_card_ids?.length && <p className="text-xs text-muted-foreground">Sign in using your checkout email to activate your cards.</p>}
         {order.payment_status === "approved" && !order.assigned_card_ids?.length && <p className="text-sm">Payment approved. Contact us for your Card IDs.</p>}
+        {order.payment_status === "approved" && <ShippingInfo order={order} />}
       </article>)}
     </DialogContent>
   </Dialog>;

@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCardId, isAdminEmail } from "./admin";
+import { orderAmount } from "./products";
+import { assignCardsSchema, manualOrderSchema, normalizePhone, shippingSchema } from "./order-rules";
 
 async function assertAdmin(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -72,4 +74,77 @@ export const reviewPayment = createServerFn({ method: "POST" })
     const { data: assignedCardIds, error } = await db.rpc("review_order_payment", { p_order_id: data.orderId, p_decision: data.decision });
     if (error) throw new Error("Couldn't update the order");
     return { ok: true, assignedCardIds: assignedCardIds ?? [] };
+  });
+
+/** Admin-entered order; amount defaults to the catalog price unless the admin overrides it. */
+export const createManualOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => manualOrderSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const amount = data.amount ?? orderAmount(data.product, data.quantity);
+    const { data: row, error } = await db.from("orders").insert({
+      customer_name: data.customerName,
+      customer_email: data.customerEmail,
+      phone: data.phone,
+      phone_normalized: normalizePhone(data.phone),
+      shipping_address: data.shippingAddress,
+      city: data.city,
+      state: data.state,
+      pincode: data.pincode,
+      utr_number: data.utrNumber || null,
+      product: data.product,
+      quantity: data.quantity,
+      amount,
+      payment_method: data.paymentMethod,
+      payment_status: "pending_approval",
+      payment_submitted_at: new Date().toISOString(),
+    }).select("id").single();
+    if (error || !row) throw new Error("Couldn't save the order");
+    let assignedCardIds: string[] = [];
+    if (data.paymentStatus === "approved") {
+      if (data.autoAssign) {
+        const { data: ids, error: e } = await db.rpc("review_order_payment", { p_order_id: row.id, p_decision: "approve" });
+        if (e) throw new Error("Order saved, but approval failed");
+        assignedCardIds = ids ?? [];
+      } else {
+        const { error: e } = await db.from("orders").update({ payment_status: "approved", payment_reviewed_at: new Date().toISOString() }).eq("id", row.id);
+        if (e) throw new Error("Order saved, but approval failed");
+      }
+    }
+    return { orderId: row.id, assignedCardIds };
+  });
+
+export const assignCards = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => assignCardsSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { data: ids, error } = await db.rpc("admin_assign_cards", { p_order_id: data.orderId, p_card_ids: data.cardIds });
+    if (error) throw new Error(/belongs to another order|already in use|Invalid Card ID/.test(error.message) ? error.message : "Couldn't assign the cards");
+    return { assignedCardIds: ids ?? [] };
+  });
+
+export const listAvailableCards = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await assertAdmin(context.userId);
+    const { data, error } = await db.from("cards").select("card_id").eq("status", "available").is("user_id", null).is("order_id", null).order("created_at").limit(500);
+    if (error) throw new Error("Couldn't load cards");
+    return data.map((c) => c.card_id);
+  });
+
+export const updateShipping = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => shippingSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { error } = await db.from("orders").update({
+      courier_name: data.courierName || null,
+      tracking_number: data.trackingNumber || null,
+      shipping_date: data.shippingDate || null,
+      tracking_link: data.trackingLink || null,
+    }).eq("id", data.orderId);
+    if (error) throw new Error("Couldn't save shipping details");
+    return { ok: true };
   });

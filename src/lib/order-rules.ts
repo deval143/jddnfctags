@@ -20,3 +20,34 @@ export const trackingSchema = z.object({
   phone: z.string().trim().max(30).refine((v) => /^\d{8,15}$/.test(normalizePhone(v)), "Enter a valid phone number"),
   utrNumber: z.string().trim().regex(PAYMENT_REF_PATTERN, "Enter a valid UPI transaction ID / UTR"),
 });
+
+/** Courier tracking links must be https so a stored link can't run script. */
+export const shippingSchema = z.object({
+  orderId: z.string().uuid(),
+  courierName: z.string().trim().max(80).optional().default(""),
+  trackingNumber: z.string().trim().max(80).optional().default(""),
+  shippingDate: z.string().trim().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Pick a valid date").optional().default(""),
+  trackingLink: z.string().trim().max(500).regex(/^(https:\/\/\S+)?$/i, "Tracking link must start with https://").optional().default(""),
+});
+
+export const MANUAL_PAYMENT_METHODS = ["manual_upi", "bank_transfer", "cash", "other"] as const;
+export const manualOrderSchema = orderSchema.extend({
+  utrNumber: z.string().trim().max(60).optional().default(""),
+  paymentMethod: z.enum(MANUAL_PAYMENT_METHODS),
+  paymentStatus: z.enum(["pending_approval", "approved"]),
+  amount: z.number().min(0).max(10_000_000).nullable().optional(),
+  autoAssign: z.boolean().default(true),
+});
+
+export const assignCardsSchema = z.object({
+  orderId: z.string().uuid(),
+  cardIds: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/, "Card IDs are 4–16 letters or numbers")).min(1).max(100),
+});
+
+export const editPaymentSchema = z.object({
+  orderId: z.string().uuid(),
+  utrNumber: z.string().trim().regex(PAYMENT_REF_PATTERN, "Enter a valid UPI transaction ID / UTR"),
+});
+
+/** A customer may correct their UTR only while the order is not yet approved. */
+export const canEditPayment = (status: string) => status === "pending_approval" || status === "rejected";

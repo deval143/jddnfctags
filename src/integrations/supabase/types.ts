@@ -67,6 +67,7 @@ export type Database = {
           amount: number | null
           assigned_card_ids: string[] | null
           city: string | null
+          courier_name: string | null
           created_at: string
           customer_email: string | null
           customer_name: string
@@ -82,7 +83,10 @@ export type Database = {
           product: string
           quantity: number
           shipping_address: string | null
+          shipping_date: string | null
           state: string | null
+          tracking_link: string | null
+          tracking_number: string | null
           utr_number: string | null
         }
         ComputedFields: never
@@ -90,6 +94,7 @@ export type Database = {
           amount?: number | null
           assigned_card_ids?: string[] | null
           city?: string | null
+          courier_name?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name: string
@@ -105,13 +110,17 @@ export type Database = {
           product: string
           quantity?: number
           shipping_address?: string | null
+          shipping_date?: string | null
           state?: string | null
+          tracking_link?: string | null
+          tracking_number?: string | null
           utr_number?: string | null
         }
         Update: {
           amount?: number | null
           assigned_card_ids?: string[] | null
           city?: string | null
+          courier_name?: string | null
           created_at?: string
           customer_email?: string | null
           customer_name?: string
@@ -127,7 +136,10 @@ export type Database = {
           product?: string
           quantity?: number
           shipping_address?: string | null
+          shipping_date?: string | null
           state?: string | null
+          tracking_link?: string | null
+          tracking_number?: string | null
           utr_number?: string | null
         }
         Relationships: []
@@ -146,6 +158,10 @@ export type Database = {
           p_user_id: string
         }
         Returns: boolean
+      }
+      admin_assign_cards: {
+        Args: { p_card_ids: string[]; p_order_id: string }
+        Returns: string[]
       }
       claim_email_cards: {
         Args: { p_email: string; p_user_id: string }
