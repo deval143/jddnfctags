@@ -45,11 +45,12 @@ describe("approval checkout", () => {
     expect(orderSchema.safeParse({ ...checkout, pincode: "11000" }).success).toBe(false);
     expect(orderSchema.safeParse({ ...checkout, pincode: "110001" }).success).toBe(true);
   });
-  it("accepts exact phone or UTR tracking, not wildcard searches", () => {
+  it("requires both phone and UTR to track, not wildcard searches", () => {
     expect(normalizePhone("+91 98765-43210")).toBe("919876543210");
-    expect(trackingSchema.safeParse({ type: "phone", value: "9876543210" }).success).toBe(true);
-    expect(trackingSchema.safeParse({ type: "utr", value: "412345678901" }).success).toBe(true);
-    expect(trackingSchema.safeParse({ type: "utr", value: "%12345" }).success).toBe(false);
+    expect(trackingSchema.safeParse({ phone: "9876543210", utrNumber: "412345678901" }).success).toBe(true);
+    expect(trackingSchema.safeParse({ phone: "9876543210" }).success).toBe(false);
+    expect(trackingSchema.safeParse({ utrNumber: "412345678901" }).success).toBe(false);
+    expect(trackingSchema.safeParse({ phone: "9876543210", utrNumber: "%12345" }).success).toBe(false);
   });
 });
 

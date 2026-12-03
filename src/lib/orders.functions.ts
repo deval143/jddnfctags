@@ -47,7 +47,8 @@ export const trackOrder = createServerFn({ method: "POST" })
     const { data: orders, error } = await supabaseAdmin
       .from("orders")
       .select("id, product, quantity, payment_status, assigned_card_ids, created_at")
-      .eq(data.type === "phone" ? "phone_normalized" : "utr_number", data.type === "phone" ? normalizePhone(data.value) : data.value)
+      .eq("phone_normalized", normalizePhone(data.phone))
+      .eq("utr_number", data.utrNumber)
       .order("created_at", { ascending: false }).limit(10);
     if (error) throw new Error("Couldn't check the order");
     return { orders: (orders ?? []).map((order) => ({ ...order, assigned_card_ids: order.payment_status === "approved" ? order.assigned_card_ids : null })) };

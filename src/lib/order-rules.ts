@@ -15,10 +15,8 @@ export const orderSchema = z.object({
   pincode: z.string().trim().regex(/^[1-9]\d{5}$/, "Enter a valid 6-digit pincode"),
   utrNumber: z.string().trim().regex(PAYMENT_REF_PATTERN, "Enter a valid UPI transaction ID / UTR"),
 });
+/** Tracking needs both the phone and the UTR from checkout, so one guessable value can't reveal an order. */
 export const trackingSchema = z.object({
-  type: z.enum(["phone", "utr"]),
-  value: z.string().trim().min(6).max(30),
-}).superRefine((data, ctx) => {
-  const valid = data.type === "phone" ? /^\d{8,15}$/.test(normalizePhone(data.value)) : PAYMENT_REF_PATTERN.test(data.value);
-  if (!valid) ctx.addIssue({ code: "custom", message: "Enter a valid phone number or UTR" });
+  phone: z.string().trim().max(30).refine((v) => /^\d{8,15}$/.test(normalizePhone(v)), "Enter a valid phone number"),
+  utrNumber: z.string().trim().regex(PAYMENT_REF_PATTERN, "Enter a valid UPI transaction ID / UTR"),
 });

@@ -6,22 +6,21 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { trackOrder } from "@/lib/orders.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 
 export function TrackOrderDialog() {
   const [open, setOpen] = useState(false);
-  const [type, setType] = useState<"phone" | "utr">("phone");
-  const [value, setValue] = useState("");
+  const [phone, setPhone] = useState("");
+  const [utr, setUtr] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof trackOrder>> | null>(null);
   const track = useServerFn(trackOrder);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setError(""); setResult(null);
-    try { setResult(await track({ data: { type, value } })); }
-    catch { setError("Couldn't check your order. Check the number and try again."); }
+    try { setResult(await track({ data: { phone, utrNumber: utr } })); }
+    catch { setError("Couldn't check your order. Check the details and try again."); }
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={setOpen}>
@@ -29,13 +28,12 @@ export function TrackOrderDialog() {
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader><DialogTitle>Track your order</DialogTitle><DialogDescription>Check your payment approval and assigned Card IDs.</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
-        <Label>Look up using</Label>
-        <Select value={type} onValueChange={(v) => { if (v === "phone" || v === "utr") { setType(v); setResult(null); } }}><SelectTrigger aria-label="Look up using"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="phone">Phone Number</SelectItem><SelectItem value="utr">UTR Number</SelectItem></SelectContent></Select>
-        <div className="space-y-2"><Label htmlFor="track-value">{type === "phone" ? "Phone Number" : "UTR Number"}</Label><Input id="track-value" value={value} onChange={(e) => setValue(e.target.value)} required autoComplete="off" /></div>
+        <div className="space-y-2"><Label htmlFor="track-phone">Phone Number</Label><Input id="track-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" /></div>
+        <div className="space-y-2"><Label htmlFor="track-utr">UTR Number</Label><Input id="track-utr" value={utr} onChange={(e) => setUtr(e.target.value)} required autoComplete="off" /></div>
         <Button type="submit" disabled={busy} className="w-full"><RefreshCw className="mr-2 size-4" />{busy ? "Checking…" : "Check Approval"}</Button>
       </form>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {result && result.orders.length === 0 && <p className="text-sm text-muted-foreground">No matching orders found. Use the phone number or UTR entered at checkout.</p>}
+      {result && result.orders.length === 0 && <p className="text-sm text-muted-foreground">No matching orders found. Use the phone number and UTR entered at checkout.</p>}
       {result?.orders.map((order) => <article key={order.id} className="space-y-3 border-t pt-4">
         <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{order.product} × {order.quantity}</h3><span className="text-sm font-medium text-primary">{PAYMENT_STATUS_LABEL[order.payment_status] ?? order.payment_status}</span></div>
         <p className="text-xs text-muted-foreground">Order {order.id.slice(0, 8).toUpperCase()} · {new Date(order.created_at).toLocaleDateString()}</p>
