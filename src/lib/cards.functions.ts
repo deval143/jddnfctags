@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { normalizePhone, trackingSchema } from "./order-rules";
 import { LINK_TYPES, URL_PATTERN, maskEmail, normalizeCardId } from "./cards";
 
 const cardIdSchema = z.string().min(1).max(32).transform(normalizeCardId);
@@ -62,19 +63,19 @@ export const listMyCards = createServerFn({ method: "POST" })
     return data;
   });
 
+/** Shows the masked checkout email only to someone who knows both the order's phone and UTR. */
 export const findLogin = createServerFn({ method: "POST" })
-  .inputValidator((d) => z.object({ cardId: cardIdSchema }).parse(d))
+  .inputValidator((d) => trackingSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: card } = await supabaseAdmin
-      .from("cards")
-      .select("user_id")
-      .eq("card_id", data.cardId)
+    const { data: order } = await supabaseAdmin
+      .from("orders")
+      .select("customer_email")
+      .eq("phone_normalized", normalizePhone(data.phone))
+      .eq("utr_number", data.utrNumber)
+      .order("created_at", { ascending: false })
+      .limit(1)
       .maybeSingle();
-    if (!card) return { found: false as const, message: "No card found with that ID." };
-    if (!card.user_id) return { found: false as const, message: "This card hasn't been activated yet." };
-    const { data: u } = await supabaseAdmin.auth.admin.getUserById(card.user_id);
-    const email = u.user?.email;
-    if (!email) return { found: false as const, message: "Owner account not found." };
-    return { found: true as const, masked: maskEmail(email) };
+    if (!order?.customer_email) return { found: false as const, message: "No order matches that phone number and UTR." };
+    return { found: true as const, masked: maskEmail(order.customer_email) };
   });

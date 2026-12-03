@@ -99,7 +99,7 @@ function Activate() {
           </form>
         </Step>
       </section>
-      <FindLogin initial={code ?? ""} />
+      <FindLogin />
       </div>
     </main>
   );
@@ -117,21 +117,24 @@ function Step({ n, title, done, children }: { n: number; title: string; done: bo
   );
 }
 
-function FindLogin({ initial }: { initial: string }) {
-  const [id, setId] = useState(initial);
+function FindLogin() {
+  const [phone, setPhone] = useState("");
+  const [utr, setUtr] = useState("");
   const find = useServerFn(findLogin);
-  const m = useMutation({ mutationFn: () => find({ data: { cardId: id } }) });
+  const m = useMutation({ mutationFn: () => find({ data: { phone, utrNumber: utr } }) });
   return (
     <aside className="h-fit rounded-3xl bg-secondary p-8">
       <h2 className="font-display text-2xl font-bold">Find my login</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Forgot which Google account you used? Enter your Card ID.</p>
-      <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (id.trim()) m.mutate(); }}>
-        <Input aria-label="Card ID to look up" placeholder="QB4098" value={id} onChange={(e) => setId(e.target.value.toUpperCase())} className="bg-background font-mono" />
-        <Button type="submit" variant="outline" disabled={m.isPending}>Look up</Button>
+      <p className="mt-1 text-sm text-muted-foreground">Forgot which Gmail you used? Enter the phone number and UTR from your order.</p>
+      <form className="mt-4 space-y-2" onSubmit={(e) => { e.preventDefault(); if (phone.trim() && utr.trim()) m.mutate(); }}>
+        <Input aria-label="Phone number" placeholder="Phone number" value={phone} onChange={(e) => setPhone(e.target.value)} className="bg-background" autoComplete="tel" />
+        <Input aria-label="UTR number" placeholder="UTR number" value={utr} onChange={(e) => setUtr(e.target.value)} className="bg-background font-mono" autoComplete="off" />
+        <Button type="submit" variant="outline" className="w-full" disabled={m.isPending}>Look up</Button>
       </form>
+      {m.isError && <p role="alert" className="mt-4 text-sm text-destructive">Check the phone number and UTR and try again.</p>}
       {m.data && (
         <p className="mt-4 rounded-xl bg-background p-3 text-sm" role="status">
-          {m.data.found ? <>Linked to <span className="font-mono font-semibold">{m.data.masked}</span></> : m.data.message}
+          {m.data.found ? <>Ordered with <span className="font-mono font-semibold">{m.data.masked}</span></> : m.data.message}
         </p>
       )}
     </aside>
