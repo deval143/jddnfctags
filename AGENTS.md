@@ -49,3 +49,4 @@ use the editor.
 - Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.
 - Admin manual card assignment uses the service-only admin_assign_cards RPC (locks order, rejects cards owned by another order/user); why: manual picks must not steal another buyer's card.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
+- Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.

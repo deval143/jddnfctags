@@ -70,7 +70,7 @@ export const listMyOrders = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("orders")
       .select("id, product, quantity, amount, payment_status, utr_number, assigned_card_ids, created_at, courier_name, tracking_number, shipping_date, tracking_link")
-      .ilike("customer_email", email.replace(/[\\%_]/g, (c) => "\\" + c))
+      .eq("customer_email", email)
       .order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("Couldn't load your orders.");
     return data.map((o) => ({ ...o, amount: o.amount === null ? null : Number(o.amount) }));
