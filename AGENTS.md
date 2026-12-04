@@ -47,3 +47,5 @@ use the editor.
 - Root session context owns the only auth subscriber and consumes a fixed dashboard return marker after Google login; why: public activation and navigation share consistent session state without protected OAuth callbacks.
 - Dashboard and activation share the account-card controls and query; why: approved cards and link changes stay consistent across both screens.
 - Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.
+- Admin manual card assignment uses the service-only admin_assign_cards RPC (locks order, rejects cards owned by another order/user); why: manual picks must not steal another buyer's card.
+- Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
