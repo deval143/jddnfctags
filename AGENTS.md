@@ -51,3 +51,5 @@ use the editor.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
 - Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.
 - Admins cannot approve orders whose checkout email is an admin email (reviewPayment, createManualOrder); why: no self-approval of unpaid orders.
+- Admin order/card deletion uses service-only RPCs admin_delete_order (releases unactivated cards to stock, activated cards keep owner) and admin_delete_card (also strips it from orders); why: deletes must not orphan or leak cards.
+- Customer "find by Order ID" filters only the signed-in user's own My Orders; there is no public Order ID lookup; why: order IDs are shown on screen and are not proof of ownership.

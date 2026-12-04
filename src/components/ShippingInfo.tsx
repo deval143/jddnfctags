@@ -1,8 +1,9 @@
 import { Truck } from "lucide-react";
 
-type Shipping = { courier_name: string | null; tracking_number: string | null; shipping_date: string | null; tracking_link: string | null };
+type Shipping = { courier_name: string | null; tracking_number: string | null; shipping_date: string | null; tracking_link: string | null; delivered_at?: string | null };
 
 export function ShippingInfo({ order }: { order: Shipping }) {
+  if (order.delivered_at) return <p className="flex items-center gap-2 rounded-md bg-muted/50 p-3 text-sm font-medium"><Truck className="size-4 shrink-0" />Delivered on {new Date(order.delivered_at).toLocaleDateString()}</p>;
   if (!order.tracking_number && !order.shipping_date && !order.tracking_link && !order.courier_name) {
     return <p className="text-sm text-muted-foreground">Not shipped yet.</p>;
   }

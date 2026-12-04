@@ -71,6 +71,7 @@ export type Database = {
           created_at: string
           customer_email: string | null
           customer_name: string
+          delivered_at: string | null
           id: string
           payment_method: string
           payment_reference: string | null
@@ -98,6 +99,7 @@ export type Database = {
           created_at?: string
           customer_email?: string | null
           customer_name: string
+          delivered_at?: string | null
           id?: string
           payment_method?: string
           payment_reference?: string | null
@@ -124,6 +126,7 @@ export type Database = {
           created_at?: string
           customer_email?: string | null
           customer_name?: string
+          delivered_at?: string | null
           id?: string
           payment_method?: string
           payment_reference?: string | null
@@ -163,6 +166,8 @@ export type Database = {
         Args: { p_card_ids: string[]; p_order_id: string }
         Returns: string[]
       }
+      admin_delete_card: { Args: { p_card_id: string }; Returns: undefined }
+      admin_delete_order: { Args: { p_order_id: string }; Returns: undefined }
       claim_email_cards: {
         Args: { p_email: string; p_user_id: string }
         Returns: undefined

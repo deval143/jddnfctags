@@ -49,7 +49,7 @@ export function CheckoutDialog({ product }: { product: Product }) {
       {placed ? <div className="space-y-5 py-4">
         <CheckCircle2 className="mx-auto size-12 text-primary" />
         <DialogHeader><DialogTitle>Order submitted!</DialogTitle><DialogDescription>Order submitted! Once we verify your payment, your Card ID will be assigned and ready to activate.</DialogDescription></DialogHeader>
-        <p className="text-center text-sm">Order {placed.orderId.slice(0, 8).toUpperCase()} · {inr(placed.amount)} · Pending approval</p>
+        <p className="text-center text-sm">Order ID: <span className="font-mono font-semibold">#{placed.orderId.slice(0, 8).toUpperCase()}</span> · {inr(placed.amount)} · Pending approval</p>
         <Button className="w-full" onClick={() => close(false)}>Done</Button>
       </div> : <>
         <DialogHeader><DialogTitle>{product.name}</DialogTitle><DialogDescription>{inr(product.price)} each · Free shipping across India</DialogDescription></DialogHeader>

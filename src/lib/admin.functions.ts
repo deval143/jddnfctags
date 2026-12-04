@@ -155,3 +155,33 @@ export const updateShipping = createServerFn({ method: "POST" })
     if (error) throw new Error("Couldn't save shipping details");
     return { ok: true };
   });
+
+export const setDelivered = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderId: z.string().uuid(), delivered: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { error } = await db.from("orders").update({ delivered_at: data.delivered ? new Date().toISOString() : null }).eq("id", data.orderId);
+    if (error) throw new Error("Couldn't update delivery status");
+    return { ok: true };
+  });
+
+export const deleteOrder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { error } = await db.rpc("admin_delete_order", { p_order_id: data.orderId });
+    if (error) throw new Error("Couldn't delete the order");
+    return { ok: true };
+  });
+
+export const deleteCard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ cardId: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { error } = await db.rpc("admin_delete_card", { p_card_id: data.cardId });
+    if (error) throw new Error("Couldn't delete the card");
+    return { ok: true };
+  });

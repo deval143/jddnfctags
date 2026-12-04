@@ -15,6 +15,7 @@ import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } fr
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 import { cardQrUrl } from "@/lib/admin";
 import { AssignCardsDialog, ManualOrderDialog, ShippingDialog } from "@/components/AdminOrderTools";
+import { DeleteCardButton, DeleteOrderButton, DeliveredButton } from "@/components/AdminDeleteButtons";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -111,7 +112,7 @@ function CardsTab() {
       {error && <p className="text-destructive">Couldn't load cards.</p>}
       <div className="rounded-3xl border bg-card">
         <Table>
-          <TableHeader><TableRow><TableHead>Card ID</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead><TableHead>Link type</TableHead><TableHead>Target URL</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Card ID</TableHead><TableHead>Status</TableHead><TableHead>Owner</TableHead><TableHead>Link type</TableHead><TableHead>Target URL</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
           <TableBody>
             {rows.map((c) => (
               <TableRow key={c.card_id}>
@@ -120,6 +121,7 @@ function CardsTab() {
                 <TableCell>{c.owner_email || "—"}</TableCell>
                 <TableCell>{c.link_type ?? "—"}</TableCell>
                 <TableCell className="max-w-xs truncate">{c.target_url ?? "—"}</TableCell>
+                <TableCell><DeleteCardButton cardId={c.card_id} activated={c.is_activated} /></TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -160,7 +162,7 @@ function OrdersTab() {
           <TableBody>
             {data.map((o) => (
               <TableRow key={o.id}>
-                <TableCell>{new Date(o.created_at).toLocaleDateString()}</TableCell>
+                <TableCell>{new Date(o.created_at).toLocaleDateString()}<div className="font-mono text-xs text-muted-foreground">#{o.id.slice(0, 8).toUpperCase()}</div></TableCell>
                 <TableCell>{o.customer_name}<div className="text-xs text-muted-foreground">{o.customer_email}</div></TableCell>
                 <TableCell>{o.phone ?? "—"}</TableCell>
                 <TableCell className="min-w-48 max-w-xs whitespace-pre-line">{[o.shipping_address, o.city, o.state, o.pincode].filter(Boolean).join(", ") || "—"}</TableCell>
@@ -169,14 +171,15 @@ function OrdersTab() {
                 <TableCell><Badge variant={o.payment_status === "approved" ? "default" : o.payment_status === "rejected" ? "destructive" : "secondary"}>{PAYMENT_STATUS_LABEL[o.payment_status] ?? o.payment_status}</Badge></TableCell>
                 <TableCell className="font-mono text-xs">{o.utr_number ?? "—"}</TableCell>
                 <TableCell className="min-w-40">{o.assigned_card_ids?.length ? <div className="space-y-2"><p className="max-w-52 break-words font-mono text-xs font-semibold">{o.assigned_card_ids.join(", ")}</p><div className="flex gap-1"><Button size="icon" variant="outline" title="Copy Card IDs" aria-label={`Copy Card IDs for ${o.customer_name}`} onClick={async () => { try { await navigator.clipboard.writeText((o.assigned_card_ids ?? []).join("\n")); toast.success("Card IDs copied"); } catch { toast.error("Couldn't copy Card IDs"); } }}><Copy className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => setQrIds(o.assigned_card_ids ?? [])}><QrCode className="mr-1 size-4" />View QR</Button></div></div> : "Not assigned"}<div className="mt-2"><AssignCardsDialog orderId={o.id} name={o.customer_name} /></div></TableCell>
-                <TableCell className="min-w-40 text-xs">{o.tracking_number || o.shipping_date ? <div className="mb-2 space-y-0.5">{o.courier_name && <p>{o.courier_name}</p>}{o.tracking_number && <p className="font-mono">{o.tracking_number}</p>}{o.shipping_date && <p>{new Date(o.shipping_date + "T00:00:00").toLocaleDateString()}</p>}{o.tracking_link && <a className="text-primary underline" href={o.tracking_link} target="_blank" rel="noopener noreferrer">Link</a>}</div> : <p className="mb-2 text-muted-foreground">Not shipped</p>}<ShippingDialog key={`${o.id}-${o.tracking_number}-${o.shipping_date}`} order={o} /></TableCell>
+                <TableCell className="min-w-40 text-xs">{o.tracking_number || o.shipping_date ? <div className="mb-2 space-y-0.5">{o.courier_name && <p>{o.courier_name}</p>}{o.tracking_number && <p className="font-mono">{o.tracking_number}</p>}{o.shipping_date && <p>{new Date(o.shipping_date + "T00:00:00").toLocaleDateString()}</p>}{o.tracking_link && <a className="text-primary underline" href={o.tracking_link} target="_blank" rel="noopener noreferrer">Link</a>}</div> : <p className="mb-2 text-muted-foreground">Not shipped</p>}{o.delivered_at && <p className="mb-2 font-semibold text-primary">Delivered {new Date(o.delivered_at).toLocaleDateString()}</p>}<div className="flex flex-col gap-1"><ShippingDialog key={`${o.id}-${o.tracking_number}-${o.shipping_date}`} order={o} /><DeliveredButton orderId={o.id} deliveredAt={o.delivered_at} /></div></TableCell>
                 <TableCell>
                   {o.payment_status === "pending_approval" ? (
                     <div className="flex gap-2">
                       <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "approve" })}>Approve Payment</Button>
                       <Button size="sm" variant="outline" disabled={mutation.isPending} onClick={() => mutation.mutate({ orderId: o.id, decision: "reject" })}>Reject</Button>
                     </div>
-                  ) : "—"}
+                  ) : null}
+                  <div className="mt-2"><DeleteOrderButton orderId={o.id} name={o.customer_name} /></div>
                 </TableCell>
               </TableRow>
             ))}
