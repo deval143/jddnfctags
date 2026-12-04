@@ -50,13 +50,13 @@ use the editor.
 - Admin assignment and approval lock the order and enforce its quantity, counting existing cards; admin_unassign_card returns only unactivated, unowned cards to stock atomically; why: concurrent actions must not overassign or revoke customer-owned cards.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
 - Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.
-- Admins cannot approve orders whose checkout email is an admin email (reviewPayment, createManualOrder); why: no self-approval of unpaid orders.
+- Admins cannot approve orders whose checkout email is an admin email, with amount ≤ 0, without a UTR, or (manual orders) priced below catalog; why: no free inventory via alternate emails.
 - Admin order/card deletion uses service-only RPCs admin_delete_order (releases unactivated cards to stock, activated cards keep owner) and admin_delete_card (also strips it from orders); why: deletes must not orphan or leak cards.
 - Customer "find by Order ID" filters only the signed-in user's own My Orders; there is no public Order ID lookup; why: order IDs are shown on screen and are not proof of ownership.
 
 ## Products
 - Catalog lives in the products table (public reads active rows only); admin writes via admin-checked server functions; prices for orders come from it via orderAmount(catalog, ...); why: admin edits prices without code, buyers can't set them.
-- Product photos stay private as "storage:<path>"; storefront images use a no-store endpoint that checks active status on every request, while checked admin previews use 60-second signed links; why: hiding products must revoke shop photo access, not leave week-long bearer links.
+- Product photos stay private as "storage:<path>"; storefront images use a no-store endpoint that checks active status on every request, admin previews use the same endpoint (hidden products show no photo); no signed storage links anywhere; uploads must pass a magic-byte check (src/lib/image-bytes.ts); why: hiding products must revoke photo access and only real images are stored.
 
 ## QR exports
 - Use qr-layout for count-fitted A4 PDF geometry and shared CardQrDialog for admin downloads; why: codes, labels and printable margins must remain consistent.

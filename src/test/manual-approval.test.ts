@@ -22,7 +22,7 @@ beforeEach(() => {
   mocks.insert.mockReturnValue({ select: () => ({ single: mocks.single }) });
   mocks.single.mockResolvedValue({ data: { id: orderId }, error: null });
   mocks.getUserById.mockResolvedValue({ data: { user: { email: "devalgupta7840@gmail.com" } } });
-  mocks.orderEmail.mockResolvedValue({ data: { customer_email: "buyer@example.com" } });
+  mocks.orderEmail.mockResolvedValue({ data: { customer_email: "buyer@example.com", amount: 998, utr_number: "412345678901" } });
   mocks.rpc.mockResolvedValue({ data: ["TD84K2", "TD93N7"], error: null });
 });
 describe("manual approval server rules", () => {
@@ -50,6 +50,14 @@ describe("manual approval server rules", () => {
   it("admin cannot approve an order placed with the admin's own email", async () => {
     mocks.orderEmail.mockResolvedValue({ data: { customer_email: "devalgupta7840@gmail.com" } });
     await expect(reviewPayment({ data: { orderId, decision: "approve" } })).rejects.toThrow("own orders");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+});
+describe("no free approvals", () => {
+  it("refuses to approve a zero-amount order", async () => {
+    mocks.getUserById.mockResolvedValue({ data: { user: { email: "devalgupta7840@gmail.com" } } });
+    mocks.orderEmail.mockResolvedValue({ data: { customer_email: "alt@example.com", amount: 0, utr_number: "412345678901" } });
+    await expect(reviewPayment({ data: { orderId: "22708226-6861-4024-86db-1a6bfa9ad337", decision: "approve" } })).rejects.toThrow("Only paid orders");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });

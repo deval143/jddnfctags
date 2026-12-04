@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { matchesImageType } from "./image-bytes";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCardId, isAdminEmail } from "./admin";
 import { STORAGE_IMAGE_PREFIX, orderAmount } from "./products";
@@ -73,8 +74,9 @@ export const reviewPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
     if (data.decision === "approve") {
-      const { data: o } = await db.from("orders").select("customer_email").eq("id", data.orderId).maybeSingle();
+      const { data: o } = await db.from("orders").select("customer_email,amount,utr_number").eq("id", data.orderId).maybeSingle();
       if (o?.customer_email && isAdminEmail(o.customer_email)) throw new Error("Admins can't approve their own orders");
+      if (!o || !(Number(o.amount) > 0) || !o.utr_number) throw new Error("Only paid orders with a payment reference can be approved");
     }
     const { data: assignedCardIds, error } = await db.rpc("review_order_payment", { p_order_id: data.orderId, p_decision: data.decision });
     if (error) throw new Error("Couldn't update the order");
@@ -88,9 +90,13 @@ export const createManualOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
     if (data.paymentStatus === "approved" && isAdminEmail(data.customerEmail)) throw new Error("Admins can't approve their own orders");
+    if (data.paymentStatus === "approved" && !data.utrNumber) throw new Error("Add the payment reference (UTR) before approving");
     const { loadCatalog } = await import("./products.server");
     const catalog = await loadCatalog(db, { includeHidden: true });
     if (!catalog.some((p) => p.name === data.product)) throw new Error("Unknown product");
+    const catalogAmount = orderAmount(catalog.map((p) => ({ ...p, isActive: true })), data.product, data.quantity);
+    // Approved orders must charge at least the catalog price, so no free inventory.
+    if (data.paymentStatus === "approved" && data.amount != null && (catalogAmount == null || data.amount < catalogAmount)) throw new Error("Approved orders can't be cheaper than the catalog price");
     const amount = data.amount ?? orderAmount(catalog.map((p) => ({ ...p, isActive: true })), data.product, data.quantity);
     const { data: row, error } = await db.from("orders").insert({
       customer_name: data.customerName,
@@ -243,6 +249,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     const { PRODUCT_BUCKET } = await import("./products.server");
     const path = `${crypto.randomUUID()}.${IMAGE_TYPES[data.contentType]}`;
     const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
+    if (!matchesImageType(bytes, data.contentType)) throw new Error("That file isn't a real JPG, PNG or WebP image");
     const { error } = await db.storage.from(PRODUCT_BUCKET).upload(path, bytes, { contentType: data.contentType });
     if (error) throw new Error("Couldn't upload the image");
     return { imageUrl: `${STORAGE_IMAGE_PREFIX}${path}` };
