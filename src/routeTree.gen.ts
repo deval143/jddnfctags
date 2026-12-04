@@ -15,6 +15,7 @@ import { Route as ActivateRouteImport } from './routes/activate'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as CCardIdRouteImport } from './routes/c.$cardId'
+import { Route as ApiPublicProductImageProductIdRouteImport } from './routes/api/public/product-image.$productId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -45,6 +46,12 @@ const CCardIdRoute = CCardIdRouteImport.update({
   path: '/c/$cardId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicProductImageProductIdRoute =
+  ApiPublicProductImageProductIdRouteImport.update({
+    id: '/api/public/product-image/$productId',
+    path: '/api/public/product-image/$productId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -52,6 +59,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/c/$cardId': typeof CCardIdRoute
+  '/api/public/product-image/$productId': typeof ApiPublicProductImageProductIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -59,6 +67,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/c/$cardId': typeof CCardIdRoute
+  '/api/public/product-image/$productId': typeof ApiPublicProductImageProductIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -68,12 +77,25 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/c/$cardId': typeof CCardIdRoute
+  '/api/public/product-image/$productId': typeof ApiPublicProductImageProductIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/activate' | '/admin' | '/dashboard' | '/c/$cardId'
+  fullPaths:
+    | '/'
+    | '/activate'
+    | '/admin'
+    | '/dashboard'
+    | '/c/$cardId'
+    | '/api/public/product-image/$productId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/activate' | '/admin' | '/dashboard' | '/c/$cardId'
+  to:
+    | '/'
+    | '/activate'
+    | '/admin'
+    | '/dashboard'
+    | '/c/$cardId'
+    | '/api/public/product-image/$productId'
   id:
     | '__root__'
     | '/'
@@ -82,6 +104,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/c/$cardId'
+    | '/api/public/product-image/$productId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -89,6 +112,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ActivateRoute: typeof ActivateRoute
   CCardIdRoute: typeof CCardIdRoute
+  ApiPublicProductImageProductIdRoute: typeof ApiPublicProductImageProductIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -135,6 +159,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CCardIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/product-image/$productId': {
+      id: '/api/public/product-image/$productId'
+      path: '/api/public/product-image/$productId'
+      fullPath: '/api/public/product-image/$productId'
+      preLoaderRoute: typeof ApiPublicProductImageProductIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -156,6 +187,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ActivateRoute: ActivateRoute,
   CCardIdRoute: CCardIdRoute,
+  ApiPublicProductImageProductIdRoute: ApiPublicProductImageProductIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

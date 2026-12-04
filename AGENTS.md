@@ -56,7 +56,7 @@ use the editor.
 
 ## Products
 - Catalog lives in the products table (public reads active rows only); admin writes via admin-checked server functions; prices for orders come from it via orderAmount(catalog, ...); why: admin edits prices without code, buyers can't set them.
-- Product photos sit in the private product-images bucket as "storage:<path>" and are served as signed links by the server; why: workspace blocks public buckets.
+- Product photos stay private as "storage:<path>"; storefront images use a no-store endpoint that checks active status on every request, while checked admin previews use 60-second signed links; why: hiding products must revoke shop photo access, not leave week-long bearer links.
 
 ## QR exports
 - Use qr-layout for count-fitted A4 PDF geometry and shared CardQrDialog for admin downloads; why: codes, labels and printable margins must remain consistent.
