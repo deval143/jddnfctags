@@ -53,9 +53,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">This page didn't load</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Something went wrong on our end. You can try refreshing or head back home.
         </p>
@@ -105,7 +103,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Google+Sans:wght@500&display=swap" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -137,7 +138,10 @@ function RootComponent() {
   const [loggingIn, setLoggingIn] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setUser(data.session?.user ?? null); setReady(true); });
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setReady(true);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setUser(session?.user ?? null);
       setReady(true);
@@ -157,8 +161,13 @@ function RootComponent() {
 
   const login = async () => {
     setLoggingIn(true);
-    try { await signInGoogle(); } catch { toast.error("Google sign-in failed. Please try again."); }
-    finally { setLoggingIn(false); }
+    try {
+      await signInGoogle();
+    } catch {
+      toast.error("Google sign-in failed. Please try again.");
+    } finally {
+      setLoggingIn(false);
+    }
   };
 
   const signOut = async () => {
@@ -171,23 +180,39 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionContext.Provider value={{ user, ready }}>
-      <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link to="/" className="font-display text-2xl font-extrabold">Tap<span className="text-primary">Link</span></Link>
-          <nav className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium sm:gap-3">
-            <Button asChild variant="ghost"><Link to="/activate">Activate Card</Link></Button>
-            {user ? <>
-              <span className="max-w-48 truncate text-xs text-muted-foreground" title={user.email}>{user.email}</span>
-              <Button asChild variant="outline"><Link to="/dashboard">My Cards</Link></Button>
-              <Button variant="ghost" onClick={signOut}>Logout</Button>
-            </> : <GoogleButton onClick={login} disabled={!ready || loggingIn} label="Login with Google" />}
-          </nav>
-        </div>
-      </header>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">© JDD NFC Tags · Smart cards for Indian businesses</footer>
-      <Toaster />
+        <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur">
+          <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <Link to="/" className="font-display text-2xl font-extrabold">
+              JDD NFC<span className="text-primary">Tags</span>
+            </Link>
+            <nav className="flex max-w-full flex-wrap items-center gap-2 text-sm font-medium sm:gap-3">
+              <Button asChild variant="ghost">
+                <Link to="/activate">Activate Card</Link>
+              </Button>
+              {user ? (
+                <>
+                  <span className="max-w-48 truncate text-xs text-muted-foreground" title={user.email}>
+                    {user.email}
+                  </span>
+                  <Button asChild variant="outline">
+                    <Link to="/dashboard">My Cards</Link>
+                  </Button>
+                  <Button variant="ghost" onClick={signOut}>
+                    Logout
+                  </Button>
+                </>
+              ) : (
+                <GoogleButton onClick={login} disabled={!ready || loggingIn} label="Login with Google" />
+              )}
+            </nav>
+          </div>
+        </header>
+        {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+        <Outlet />
+        <footer className="border-t py-8 text-center text-sm text-muted-foreground">
+          © JDD NFC Tags · Smart cards for Indian businesses
+        </footer>
+        <Toaster />
       </SessionContext.Provider>
     </QueryClientProvider>
   );
