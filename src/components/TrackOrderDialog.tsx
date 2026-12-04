@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { PackageSearch, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { trackOrder } from "@/lib/orders.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
-import { ShippingInfo } from "@/components/ShippingInfo";
 
 export function TrackOrderDialog() {
   const [open, setOpen] = useState(false);
@@ -27,7 +25,7 @@ export function TrackOrderDialog() {
   return <Dialog open={open} onOpenChange={setOpen}>
     <Button variant="outline" size="lg" className="rounded-full" onClick={() => setOpen(true)}><PackageSearch className="mr-2 size-4" />Track Order / Check Approval</Button>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-      <DialogHeader><DialogTitle>Track your order</DialogTitle><DialogDescription>Check your payment approval and assigned Card IDs.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>Track your order</DialogTitle><DialogDescription>Check your payment approval.</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         <div className="space-y-2"><Label htmlFor="track-phone">Phone Number</Label><Input id="track-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" /></div>
         <div className="space-y-2"><Label htmlFor="track-utr">UTR Number</Label><Input id="track-utr" value={utr} onChange={(e) => setUtr(e.target.value)} required autoComplete="off" /></div>
@@ -40,10 +38,7 @@ export function TrackOrderDialog() {
         <p className="text-xs text-muted-foreground">Order {order.id.slice(0, 8).toUpperCase()} · {new Date(order.created_at).toLocaleDateString()}</p>
         {order.payment_status === "pending_approval" && <p className="text-sm">Your payment is waiting for verification. Card IDs will appear after approval.</p>}
         {order.payment_status === "rejected" && <p className="text-sm text-destructive">Payment rejected. Contact us with your payment receipt before placing another order.</p>}
-        {order.payment_status === "approved" && order.assigned_card_ids?.map((id) => <div key={id} className="flex items-center justify-between gap-3"><span className="font-mono font-bold">{id}</span><Button asChild size="sm"><Link to="/activate" search={{ code: id }}>Activate Now</Link></Button></div>)}
-        {order.payment_status === "approved" && !!order.assigned_card_ids?.length && <p className="text-xs text-muted-foreground">Sign in using your checkout email to activate your cards.</p>}
-        {order.payment_status === "approved" && !order.assigned_card_ids?.length && <p className="text-sm">Payment approved. Contact us for your Card IDs.</p>}
-        {order.payment_status === "approved" && <ShippingInfo order={order} />}
+        {order.payment_status === "approved" && <p className="text-sm">Payment approved! Sign in with your checkout Gmail to see your Card IDs and shipping details in My Cards.</p>}
       </article>)}
     </DialogContent>
   </Dialog>;

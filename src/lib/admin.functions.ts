@@ -71,6 +71,10 @@ export const reviewPayment = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
+    if (data.decision === "approve") {
+      const { data: o } = await db.from("orders").select("customer_email").eq("id", data.orderId).maybeSingle();
+      if (o?.customer_email && isAdminEmail(o.customer_email)) throw new Error("Admins can't approve their own orders");
+    }
     const { data: assignedCardIds, error } = await db.rpc("review_order_payment", { p_order_id: data.orderId, p_decision: data.decision });
     if (error) throw new Error("Couldn't update the order");
     return { ok: true, assignedCardIds: assignedCardIds ?? [] };
@@ -82,6 +86,7 @@ export const createManualOrder = createServerFn({ method: "POST" })
   .inputValidator((d) => manualOrderSchema.parse(d))
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
+    if (data.paymentStatus === "approved" && isAdminEmail(data.customerEmail)) throw new Error("Admins can't approve their own orders");
     const amount = data.amount ?? orderAmount(data.product, data.quantity);
     const { data: row, error } = await db.from("orders").insert({
       customer_name: data.customerName,

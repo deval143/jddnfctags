@@ -40,19 +40,19 @@ export const createOrder = createServerFn({ method: "POST" })
     return { ok: true as const, amount, orderId: row.id };
   });
 
-/** Exact lookup returns only fulfillment status and codes, never contact or shipping data. */
+/** Anonymous lookup returns only payment status; Card IDs and shipping are shown only in My Orders after sign-in. */
 export const trackOrder = createServerFn({ method: "POST" })
   .inputValidator((d) => trackingSchema.parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: orders, error } = await supabaseAdmin
       .from("orders")
-      .select("id, product, quantity, payment_status, assigned_card_ids, created_at, courier_name, tracking_number, shipping_date, tracking_link")
+      .select("id, product, quantity, payment_status, created_at")
       .eq("phone_normalized", normalizePhone(data.phone))
       .eq("utr_number", data.utrNumber)
       .order("created_at", { ascending: false }).limit(10);
     if (error) throw new Error("Couldn't check the order");
-    return { orders: (orders ?? []).map((order) => ({ ...order, assigned_card_ids: order.payment_status === "approved" ? order.assigned_card_ids : null })) };
+    return { orders: orders ?? [] };
   });
 
 async function verifiedEmail(supabase: { auth: { getUser: () => Promise<{ data: { user: { email?: string; email_confirmed_at?: string } | null } }> } }) {

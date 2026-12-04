@@ -37,7 +37,7 @@ use the editor.
 
 ## Admin
 - /admin access = email in ADMIN_EMAILS (src/lib/admin.ts), re-checked in every admin server function (src/lib/admin.functions.ts); why: route guards only hide UI.
-- Orders table has RLS with no client policies; full rows are read only via checked admin server functions, and public tracking requires phone and UTR together and returns only status, product, quantity and assigned codes.
+- Orders table has RLS with no client policies; full rows are read only via checked admin server functions, and public tracking requires phone and UTR together and returns only status, product and quantity; Card IDs and shipping appear only in signed-in My Orders.
 
 ## Orders
 - Order amounts are computed server-side from the catalog (orderAmount in src/lib/products.ts); the browser sends product + quantity only, never a price; why: a buyer must not be able to lower what they pay.
@@ -50,3 +50,4 @@ use the editor.
 - Admin manual card assignment uses the service-only admin_assign_cards RPC (locks order, rejects cards owned by another order/user); why: manual picks must not steal another buyer's card.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
 - Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.
+- Admins cannot approve orders whose checkout email is an admin email (reviewPayment, createManualOrder); why: no self-approval of unpaid orders.

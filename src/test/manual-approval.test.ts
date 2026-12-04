@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ insert: vi.fn(), single: vi.fn(), rpc: vi.fn(), getUserById: vi.fn() }));
+const mocks = vi.hoisted(() => ({ insert: vi.fn(), orderEmail: vi.fn(), single: vi.fn(), rpc: vi.fn(), getUserById: vi.fn() }));
 vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
   let validate = (input: unknown) => input;
   const builder = {
@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
 } }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
-  from: () => ({ insert: mocks.insert }), rpc: mocks.rpc, auth: { admin: { getUserById: mocks.getUserById } },
+  from: () => ({ insert: mocks.insert, select: () => ({ eq: () => ({ maybeSingle: mocks.orderEmail }) }) }), rpc: mocks.rpc, auth: { admin: { getUserById: mocks.getUserById } },
 } }));
 import { createOrder } from "@/lib/orders.functions";
 import { reviewPayment } from "@/lib/admin.functions";
@@ -21,6 +21,7 @@ beforeEach(() => {
   mocks.insert.mockReturnValue({ select: () => ({ single: mocks.single }) });
   mocks.single.mockResolvedValue({ data: { id: orderId }, error: null });
   mocks.getUserById.mockResolvedValue({ data: { user: { email: "devalgupta7840@gmail.com" } } });
+  mocks.orderEmail.mockResolvedValue({ data: { customer_email: "buyer@example.com" } });
   mocks.rpc.mockResolvedValue({ data: ["TD84K2", "TD93N7"], error: null });
 });
 describe("manual approval server rules", () => {
@@ -43,6 +44,11 @@ describe("manual approval server rules", () => {
   it("non-admin accounts cannot approve or assign cards", async () => {
     mocks.getUserById.mockResolvedValue({ data: { user: { email: "buyer@example.com" } } });
     await expect(reviewPayment({ data: { orderId, decision: "approve" } })).rejects.toThrow("Not authorized");
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+  it("admin cannot approve an order placed with the admin's own email", async () => {
+    mocks.orderEmail.mockResolvedValue({ data: { customer_email: "devalgupta7840@gmail.com" } });
+    await expect(reviewPayment({ data: { orderId, decision: "approve" } })).rejects.toThrow("own orders");
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 });
