@@ -211,6 +211,10 @@ export type Database = {
       }
       admin_delete_card: { Args: { p_card_id: string }; Returns: undefined }
       admin_delete_order: { Args: { p_order_id: string }; Returns: undefined }
+      admin_unassign_card: {
+        Args: { p_card_id: string; p_order_id: string }
+        Returns: string[]
+      }
       claim_email_cards: {
         Args: { p_email: string; p_user_id: string }
         Returns: undefined

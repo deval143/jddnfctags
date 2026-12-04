@@ -8,14 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { CardQrDialog } from "@/components/CardQrDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } from "@/lib/admin.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 import { cardQrUrl } from "@/lib/admin";
 import { ProductsTab } from "@/components/AdminProducts";
-import { AssignCardsDialog, ManualOrderDialog, ShippingDialog } from "@/components/AdminOrderTools";
+import { AssignCardsDialog, ManualOrderDialog, ShippingDialog, UnassignCardsDialog } from "@/components/AdminOrderTools";
 import { DeleteCardButton, DeleteOrderButton, DeliveredButton } from "@/components/AdminDeleteButtons";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
 
@@ -101,6 +101,7 @@ function QrTile({ id, base }: { id: string; base: string }) {
 }
 
 function CardsTab() {
+  const [qrIds, setQrIds] = useState<string[]>([]);
   const fn = useServerFn(listAllCards);
   const { data, isPending, error } = useQuery({ queryKey: ["admin-cards"], queryFn: () => fn() });
   const [q, setQ] = useState("");
@@ -124,21 +125,20 @@ function CardsTab() {
                 <TableCell>{c.owner_email || "—"}</TableCell>
                 <TableCell>{c.link_type ?? "—"}</TableCell>
                 <TableCell className="max-w-xs truncate">{c.target_url ?? "—"}</TableCell>
-                <TableCell><DeleteCardButton cardId={c.card_id} activated={c.is_activated} /></TableCell>
+                <TableCell><div className="flex items-center gap-2"><Button size="icon" variant="outline" title={`Download QR for ${c.card_id}`} aria-label={`Download QR for ${c.card_id}`} onClick={() => setQrIds([c.card_id])}><Download className="size-4" /></Button><DeleteCardButton cardId={c.card_id} activated={c.is_activated} /></div></TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
       <p className="text-sm text-muted-foreground">{rows.length} of {data?.length ?? 0} cards</p>
+      <CardQrDialog ids={qrIds} onClose={() => setQrIds([])} />
     </div>
   );
 }
 
 function OrdersTab() {
   const [qrIds, setQrIds] = useState<string[]>([]);
-  // Shipping labels must use the customer-facing site, never an editor preview address.
-  const base = "https://jddnfctags.lovable.app";
   const fn = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({ queryKey: ["admin-orders"], queryFn: () => fn() });
   const qc = useQueryClient();
@@ -173,7 +173,7 @@ function OrdersTab() {
                 <TableCell>{o.amount === null ? "—" : `₹${o.amount}`}</TableCell>
                 <TableCell><Badge variant={o.payment_status === "approved" ? "default" : o.payment_status === "rejected" ? "destructive" : "secondary"}>{PAYMENT_STATUS_LABEL[o.payment_status] ?? o.payment_status}</Badge></TableCell>
                 <TableCell className="font-mono text-xs">{o.utr_number ?? "—"}</TableCell>
-                <TableCell className="min-w-40">{o.assigned_card_ids?.length ? <div className="space-y-2"><p className="max-w-52 break-words font-mono text-xs font-semibold">{o.assigned_card_ids.join(", ")}</p><div className="flex gap-1"><Button size="icon" variant="outline" title="Copy Card IDs" aria-label={`Copy Card IDs for ${o.customer_name}`} onClick={async () => { try { await navigator.clipboard.writeText((o.assigned_card_ids ?? []).join("\n")); toast.success("Card IDs copied"); } catch { toast.error("Couldn't copy Card IDs"); } }}><Copy className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => setQrIds(o.assigned_card_ids ?? [])}><QrCode className="mr-1 size-4" />View QR</Button></div></div> : "Not assigned"}<div className="mt-2"><AssignCardsDialog orderId={o.id} name={o.customer_name} /></div></TableCell>
+                <TableCell className="min-w-48">{o.assigned_card_ids?.length ? <div className="space-y-2"><p className="max-w-52 break-words font-mono text-xs font-semibold">{o.assigned_card_ids.join(", ")}</p><div className="flex gap-1"><Button size="icon" variant="outline" title="Copy Card IDs" aria-label={`Copy Card IDs for ${o.customer_name}`} onClick={async () => { try { await navigator.clipboard.writeText((o.assigned_card_ids ?? []).join("\n")); toast.success("Card IDs copied"); } catch { toast.error("Couldn't copy Card IDs"); } }}><Copy className="size-4" /></Button><Button size="sm" variant="outline" onClick={() => setQrIds(o.assigned_card_ids ?? [])}><QrCode className="mr-1 size-4" />View QR</Button></div></div> : "Not assigned"}<p className="mt-2 text-xs text-muted-foreground">{o.assigned_card_ids?.length ?? 0} / {o.quantity} assigned</p><div className="mt-2 flex flex-col items-start gap-2"><AssignCardsDialog orderId={o.id} name={o.customer_name} quantity={o.quantity} assignedIds={o.assigned_card_ids ?? []} />{!!o.assigned_card_ids?.length && <UnassignCardsDialog orderId={o.id} name={o.customer_name} ids={o.assigned_card_ids} />}</div></TableCell>
                 <TableCell className="min-w-40 text-xs">{o.tracking_number || o.shipping_date ? <div className="mb-2 space-y-0.5">{o.courier_name && <p>{o.courier_name}</p>}{o.tracking_number && <p className="font-mono">{o.tracking_number}</p>}{o.shipping_date && <p>{new Date(o.shipping_date + "T00:00:00").toLocaleDateString()}</p>}{o.tracking_link && <a className="text-primary underline" href={o.tracking_link} target="_blank" rel="noopener noreferrer">Link</a>}</div> : <p className="mb-2 text-muted-foreground">Not shipped</p>}{o.delivered_at && <p className="mb-2 font-semibold text-primary">Delivered {new Date(o.delivered_at).toLocaleDateString()}</p>}<div className="flex flex-col gap-1"><ShippingDialog key={`${o.id}-${o.tracking_number}-${o.shipping_date}`} order={o} /><DeliveredButton orderId={o.id} deliveredAt={o.delivered_at} /></div></TableCell>
                 <TableCell>
                   {o.payment_status === "pending_approval" ? (
@@ -189,7 +189,7 @@ function OrdersTab() {
           </TableBody>
         </Table>
       )}
-      <Dialog open={qrIds.length > 0} onOpenChange={(open) => { if (!open) setQrIds([]); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>Assigned cards</DialogTitle><DialogDescription>QR codes for this order, ready for shipping.</DialogDescription></DialogHeader><div className="grid grid-cols-2 gap-4">{qrIds.map((id) => <QrTile key={id} id={id} base={base} />)}</div><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={async () => { try { downloadBlob(await buildPdf(qrIds, base), "assigned-cards.pdf"); } catch { toast.error("Couldn't download QR sheet"); } }}><Download className="mr-2 size-4" />PDF</Button><Button variant="outline" onClick={async () => { try { downloadBlob(await buildPng(qrIds, base), "assigned-cards.png"); } catch { toast.error("Couldn't download QR sheet"); } }}><Download className="mr-2 size-4" />PNG</Button><Button variant="outline" onClick={() => downloadBlob(buildCsv(qrIds, base), "assigned-cards.csv")}>CSV</Button></div></DialogContent></Dialog>
+      <CardQrDialog ids={qrIds} onClose={() => setQrIds([])} />
     </div>
     </>
   );

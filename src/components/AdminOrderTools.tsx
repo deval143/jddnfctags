@@ -2,14 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Plus, Truck, Tags } from "lucide-react";
+import { Plus, Truck, Tags, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { assignCards, createManualOrder, listAvailableCards, updateShipping } from "@/lib/admin.functions";
+import { assignCards, createManualOrder, listAvailableCards, listAllCards, updateShipping, unassignCard } from "@/lib/admin.functions";
+import { assignmentTotal } from "@/lib/card-assignment";
 import { MAX_QUANTITY, orderAmount } from "@/lib/products";
 import { listAllProducts } from "@/lib/admin.functions";
 
@@ -61,7 +62,7 @@ export function ManualOrderDialog() {
   </Dialog>;
 }
 
-export function AssignCardsDialog({ orderId, name }: { orderId: string; name: string }) {
+export function AssignCardsDialog({ orderId, name, quantity, assignedIds }: { orderId: string; name: string; quantity: number; assignedIds: string[] }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const qc = useQueryClient();
@@ -69,6 +70,9 @@ export function AssignCardsDialog({ orderId, name }: { orderId: string; name: st
   const { data: available } = useQuery({ queryKey: ["admin-available-cards"], queryFn: () => listFn(), enabled: open });
   const assign = useServerFn(assignCards);
   const ids = [...new Set(text.split(/[\s,]+/).map((s) => s.trim().toUpperCase()).filter(Boolean))];
+  const remaining = Math.max(0, quantity - assignedIds.length);
+  const total = assignmentTotal(assignedIds, ids);
+  const overLimit = total > quantity;
   const m = useMutation({
     mutationFn: () => assign({ data: { orderId, cardIds: ids } }),
     onSuccess: () => { toast.success("Cards assigned"); refresh(qc); setText(""); setOpen(false); },
@@ -76,14 +80,38 @@ export function AssignCardsDialog({ orderId, name }: { orderId: string; name: st
   });
   const toggle = (id: string) => setText(ids.includes(id) ? ids.filter((x) => x !== id).join(", ") : [...ids, id].join(", "));
   return <Dialog open={open} onOpenChange={setOpen}>
-    <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-label={`Assign cards for ${name}`}><Tags className="mr-1 size-4" />Assign Cards</Button>
+    <Button size="sm" variant="outline" disabled={remaining === 0} onClick={() => setOpen(true)} aria-label={`Assign cards for ${name}`}><Tags className="mr-1 size-4" />Assign Cards</Button>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-      <DialogHeader><DialogTitle>Assign cards to {name}</DialogTitle><DialogDescription>Type Card IDs (comma separated) or pick from available cards. New IDs are created automatically.</DialogDescription></DialogHeader>
-      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); m.mutate(); }}>
+      <DialogHeader><DialogTitle>Assign cards to {name}</DialogTitle><DialogDescription>{assignedIds.length} / {quantity} assigned · {remaining} remaining</DialogDescription></DialogHeader>
+      <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!overLimit && ids.length) m.mutate(); }}>
         <Field id={`ac-${orderId}`} label="Card IDs"><Input id={`ac-${orderId}`} value={text} onChange={(e) => setText(e.target.value)} placeholder="TD84K2, TD9XQ3" required /></Field>
-        <div><p className="mb-2 text-sm font-medium">Available cards ({available?.length ?? 0})</p><div className="flex max-h-48 flex-wrap gap-1 overflow-y-auto">{available?.map((id) => <Button key={id} type="button" size="sm" variant={ids.includes(id) ? "default" : "outline"} className="font-mono" onClick={() => toggle(id)}>{id}</Button>)}</div></div>
-        <Button type="submit" className="w-full" disabled={m.isPending || !ids.length}>{m.isPending ? "Assigning…" : `Assign ${ids.length} card${ids.length === 1 ? "" : "s"}`}</Button>
+        <div><p className="mb-2 text-sm font-medium">Available cards ({available?.length ?? 0})</p><div className="flex max-h-48 flex-wrap gap-1 overflow-y-auto">{available?.map((id) => <Button key={id} type="button" size="sm" disabled={!ids.includes(id) && total >= quantity} variant={ids.includes(id) ? "default" : "outline"} className="font-mono" onClick={() => toggle(id)}>{id}</Button>)}</div></div>
+        {overLimit && <p role="alert" className="text-sm text-destructive">This order allows {quantity} cards in total. Remove {total - quantity} Card ID{total - quantity === 1 ? "" : "s"}.</p>}
+        <Button type="submit" className="w-full" disabled={m.isPending || !ids.length || overLimit}>{m.isPending ? "Assigning…" : `Assign ${ids.length} card${ids.length === 1 ? "" : "s"}`}</Button>
       </form>
+    </DialogContent>
+  </Dialog>;
+}
+
+export function UnassignCardsDialog({ orderId, name, ids }: { orderId: string; name: string; ids: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState("");
+  const qc = useQueryClient();
+  const unassign = useServerFn(unassignCard);
+  const fetchCards = useServerFn(listAllCards);
+  const { data: cards } = useQuery({ queryKey: ["admin-cards"], queryFn: () => fetchCards(), enabled: open });
+  const eligible = ids.filter((id) => cards?.some((card) => card.card_id === id && card.can_unassign));
+  const m = useMutation({
+    mutationFn: () => unassign({ data: { orderId, cardId: selected } }),
+    onSuccess: () => { toast.success("Card unassigned and returned to stock"); refresh(qc); qc.invalidateQueries({ queryKey: ["my-orders"] }); qc.invalidateQueries({ queryKey: ["my-cards"] }); setSelected(""); setOpen(false); },
+    onError: (e) => toast.error(msg(e, "Couldn't unassign the card")),
+  });
+  return <Dialog open={open} onOpenChange={(value) => { if (!m.isPending) setOpen(value); }}>
+    <Button size="sm" variant="outline" onClick={() => setOpen(true)} aria-label={`Unassign cards for ${name}`}><Unlink className="mr-1 size-4" />Unassign Card</Button>
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader><DialogTitle>Unassign a card from {name}?</DialogTitle><DialogDescription>The unused card returns to available stock. Activated or account-owned cards cannot be unassigned.</DialogDescription></DialogHeader>
+      <Field id={`uc-${orderId}`} label="Assigned Card ID"><select id={`uc-${orderId}`} className={sel} value={selected} onChange={(e) => setSelected(e.target.value)}><option value="">Select a card</option>{ids.map((id) => <option key={id} value={id} disabled={!eligible.includes(id)}>{id}{cards && !eligible.includes(id) ? " (account-owned or activated)" : ""}</option>)}</select></Field>
+      <div className="flex justify-end gap-2"><Button variant="outline" disabled={m.isPending} onClick={() => setOpen(false)}>Cancel</Button><Button variant="destructive" disabled={m.isPending || !eligible.includes(selected)} onClick={() => m.mutate()}>{m.isPending ? "Unassigning…" : "Unassign Card"}</Button></div>
     </DialogContent>
   </Dialog>;
 }

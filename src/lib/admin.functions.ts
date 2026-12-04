@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCardId, isAdminEmail } from "./admin";
 import { STORAGE_IMAGE_PREFIX, orderAmount } from "./products";
+import { assignmentTotal, canUnassignCard } from "./card-assignment";
 import { assignCardsSchema, manualOrderSchema, normalizePhone, productSchema, shippingSchema } from "./order-rules";
 
 async function assertAdmin(userId: string) {
@@ -52,7 +53,7 @@ export const listAllCards = createServerFn({ method: "GET" })
       (u?.users ?? []).forEach((x) => emails.set(x.id, x.email ?? ""));
       if ((u?.users ?? []).length < 1000) break;
     }
-    return cards.map(({ user_id, ...c }) => ({ ...c, owner_email: user_id ? emails.get(user_id) ?? "" : "" }));
+    return cards.map(({ user_id, ...c }) => ({ ...c, can_unassign: canUnassignCard({ is_activated: c.is_activated, user_id }), owner_email: user_id ? emails.get(user_id) ?? "" : "" }));
   });
 
 export const listOrders = createServerFn({ method: "GET" })
@@ -128,10 +129,12 @@ export const assignCards = createServerFn({ method: "POST" })
   .inputValidator((d) => assignCardsSchema.parse(d))
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
-    const { data: o } = await db.from("orders").select("customer_email").eq("id", data.orderId).maybeSingle();
+    const { data: o } = await db.from("orders").select("customer_email, quantity, assigned_card_ids").eq("id", data.orderId).maybeSingle();
     if (o?.customer_email && isAdminEmail(o.customer_email)) throw new Error("Admins can't approve their own orders");
+    if (!o) throw new Error("Order not found");
+    if (assignmentTotal(o.assigned_card_ids ?? [], data.cardIds) > o.quantity) throw new Error(`Assignment exceeds order quantity (${o.quantity})`);
     const { data: ids, error } = await db.rpc("admin_assign_cards", { p_order_id: data.orderId, p_card_ids: data.cardIds });
-    if (error) throw new Error(/belongs to another order|already in use|Invalid Card ID/.test(error.message) ? error.message : "Couldn't assign the cards");
+    if (error) throw new Error(/belongs to another order|already in use|Invalid Card ID|Assignment exceeds order quantity/.test(error.message) ? error.message : "Couldn't assign the cards");
     return { assignedCardIds: ids ?? [] };
   });
 
@@ -142,6 +145,16 @@ export const listAvailableCards = createServerFn({ method: "GET" })
     const { data, error } = await db.from("cards").select("card_id").eq("status", "available").is("user_id", null).is("order_id", null).order("created_at").limit(500);
     if (error) throw new Error("Couldn't load cards");
     return data.map((c) => c.card_id);
+  });
+
+export const unassignCard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ orderId: z.string().uuid(), cardId: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{4,16}$/) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { data: ids, error } = await db.rpc("admin_unassign_card", { p_order_id: data.orderId, p_card_id: data.cardId });
+    if (error) throw new Error(/cannot be unassigned|not assigned to this order/.test(error.message) ? error.message : "Couldn't unassign the card");
+    return { assignedCardIds: ids ?? [] };
   });
 
 export const updateShipping = createServerFn({ method: "POST" })

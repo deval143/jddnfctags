@@ -47,7 +47,7 @@ use the editor.
 - Root session context owns the only auth subscriber and consumes a fixed dashboard return marker after Google login; why: public activation and navigation share consistent session state without protected OAuth callbacks.
 - Dashboard and activation share the account-card controls and query; why: approved cards and link changes stay consistent across both screens.
 - Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.
-- Admin manual card assignment uses the service-only admin_assign_cards RPC (locks order, rejects cards owned by another order/user); why: manual picks must not steal another buyer's card.
+- Admin assignment and approval lock the order and enforce its quantity, counting existing cards; admin_unassign_card returns only unactivated, unowned cards to stock atomically; why: concurrent actions must not overassign or revoke customer-owned cards.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
 - Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.
 - Admins cannot approve orders whose checkout email is an admin email (reviewPayment, createManualOrder); why: no self-approval of unpaid orders.
@@ -57,3 +57,6 @@ use the editor.
 ## Products
 - Catalog lives in the products table (public reads active rows only); admin writes via admin-checked server functions; prices for orders come from it via orderAmount(catalog, ...); why: admin edits prices without code, buyers can't set them.
 - Product photos sit in the private product-images bucket as "storage:<path>" and are served as signed links by the server; why: workspace blocks public buckets.
+
+## QR exports
+- Use qr-layout for count-fitted A4 PDF geometry and shared CardQrDialog for admin downloads; why: codes, labels and printable margins must remain consistent.
