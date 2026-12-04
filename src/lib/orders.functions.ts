@@ -13,10 +13,11 @@ export type OrderInput = z.input<typeof orderSchema>;
 export const createOrder = createServerFn({ method: "POST" })
   .inputValidator((d) => orderSchema.parse(d))
   .handler(async ({ data }) => {
-    const amount = orderAmount(data.product, data.quantity);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadCatalog } = await import("./products.server");
+    const amount = orderAmount(await loadCatalog(supabaseAdmin), data.product, data.quantity);
     if (amount === null) return { ok: false as const, error: "That product isn't available right now." };
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin.from("orders").insert({
       customer_name: data.customerName,
       customer_email: data.customerEmail,

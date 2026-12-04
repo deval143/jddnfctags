@@ -14,12 +14,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } from "@/lib/admin.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 import { cardQrUrl } from "@/lib/admin";
+import { ProductsTab } from "@/components/AdminProducts";
 import { AssignCardsDialog, ManualOrderDialog, ShippingDialog } from "@/components/AdminOrderTools";
 import { DeleteCardButton, DeleteOrderButton, DeliveredButton } from "@/components/AdminDeleteButtons";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
 
 export const Route = createFileRoute("/_authenticated/admin")({
-  head: () => ({ meta: [{ title: "Admin — TapLink" }, { name: "description", content: "Approve payments, assign Card IDs and manage TapLink orders." }, { property: "og:title", content: "Admin — TapLink" }, { property: "og:description", content: "Manage payments and card inventory." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Admin — JDD NFC Tags" }, { name: "description", content: "Approve payments, assign Card IDs and manage JDD NFC Tags orders." }, { property: "og:title", content: "Admin — JDD NFC Tags" }, { property: "og:description", content: "Manage payments and card inventory." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   beforeLoad: async () => {
     const r = await checkAdmin();
     if (!r.admin) throw redirect({ to: "/" });
@@ -33,14 +34,16 @@ function Admin() {
       <p className="text-sm font-semibold uppercase tracking-widest text-primary">Admin</p>
       <h1 className="font-display text-4xl font-bold">Control room</h1>
       <Tabs defaultValue="generate" className="mt-8">
-        <TabsList className="grid h-auto w-full max-w-lg grid-cols-3">
+        <TabsList className="grid h-auto w-full max-w-lg grid-cols-2 sm:grid-cols-4">
           <TabsTrigger value="generate" className="min-w-0 whitespace-normal text-xs sm:text-sm">Batch Generator</TabsTrigger>
           <TabsTrigger value="cards" className="min-w-0 whitespace-normal text-xs sm:text-sm">Manage Cards</TabsTrigger>
           <TabsTrigger value="orders" className="min-w-0 whitespace-normal text-xs sm:text-sm">Customer Orders</TabsTrigger>
+          <TabsTrigger value="products" className="min-w-0 whitespace-normal text-xs sm:text-sm">Manage Products</TabsTrigger>
         </TabsList>
         <TabsContent value="generate"><Generator /></TabsContent>
         <TabsContent value="cards"><CardsTab /></TabsContent>
         <TabsContent value="orders"><OrdersTab /></TabsContent>
+        <TabsContent value="products"><ProductsTab /></TabsContent>
       </Tabs>
     </main>
   );

@@ -6,7 +6,7 @@ import { myCardsOptions, myOrdersOptions } from "@/lib/cards.queries";
 import { MyOrders } from "@/components/MyOrders";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  head: () => ({ meta: [{ title: "My cards — TapLink" }, { name: "description", content: "Activate your approved NFC cards and manage your live card links." }, { property: "og:title", content: "My cards — TapLink" }, { property: "og:description", content: "Your assigned TapLink cards, ready to activate and manage." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "My cards — JDD NFC Tags" }, { name: "description", content: "Activate your approved NFC cards and manage your live card links." }, { property: "og:title", content: "My cards — JDD NFC Tags" }, { property: "og:description", content: "Your assigned JDD NFC Tags cards, ready to activate and manage." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(myCardsOptions()), context.queryClient.ensureQueryData(myOrdersOptions())]),
   component: Dashboard,
 });

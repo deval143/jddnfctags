@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { generateCardId, isAdminEmail } from "./admin";
-import { orderAmount } from "./products";
-import { assignCardsSchema, manualOrderSchema, normalizePhone, shippingSchema } from "./order-rules";
+import { STORAGE_IMAGE_PREFIX, orderAmount } from "./products";
+import { assignCardsSchema, manualOrderSchema, normalizePhone, productSchema, shippingSchema } from "./order-rules";
 
 async function assertAdmin(userId: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -87,7 +87,10 @@ export const createManualOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
     if (data.paymentStatus === "approved" && isAdminEmail(data.customerEmail)) throw new Error("Admins can't approve their own orders");
-    const amount = data.amount ?? orderAmount(data.product, data.quantity);
+    const { loadCatalog } = await import("./products.server");
+    const catalog = await loadCatalog(db, { includeHidden: true });
+    if (!catalog.some((p) => p.name === data.product)) throw new Error("Unknown product");
+    const amount = data.amount ?? orderAmount(catalog.map((p) => ({ ...p, isActive: true })), data.product, data.quantity);
     const { data: row, error } = await db.from("orders").insert({
       customer_name: data.customerName,
       customer_email: data.customerEmail,
@@ -184,4 +187,50 @@ export const deleteCard = createServerFn({ method: "POST" })
     const { error } = await db.rpc("admin_delete_card", { p_card_id: data.cardId });
     if (error) throw new Error("Couldn't delete the card");
     return { ok: true };
+  });
+
+export const listAllProducts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = await assertAdmin(context.userId);
+    const { loadCatalog } = await import("./products.server");
+    const [raw, signed] = await Promise.all([loadCatalog(db, { includeHidden: true }), loadCatalog(db, { includeHidden: true, signImages: true })]);
+    return raw.map((p, i) => ({ ...p, previewUrl: signed[i]?.imageUrl ?? null }));
+  });
+
+export const saveProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => productSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const row = { name: data.name, price: data.price, mrp: data.mrp ?? null, tag: data.tag, description: data.desc, glyph: data.glyph || "★", image_url: data.imageUrl || null, is_active: data.isActive, sort_order: data.sortOrder };
+    const { error } = data.id ? await db.from("products").update(row).eq("id", data.id) : await db.from("products").insert(row);
+    if (error) throw new Error(error.code === "23505" ? "A product with this name already exists" : "Couldn't save the product");
+    return { ok: true };
+  });
+
+export const deleteProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { error } = await db.from("products").delete().eq("id", data.id);
+    if (error) throw new Error("Couldn't delete the product");
+    return { ok: true };
+  });
+
+const IMAGE_TYPES = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as const;
+export const uploadProductImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z.object({ contentType: z.enum(["image/jpeg", "image/png", "image/webp"]), base64: z.string().min(10).max(4_200_000) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const db = await assertAdmin(context.userId);
+    const { PRODUCT_BUCKET } = await import("./products.server");
+    const path = `${crypto.randomUUID()}.${IMAGE_TYPES[data.contentType]}`;
+    const bytes = Uint8Array.from(atob(data.base64), (c) => c.charCodeAt(0));
+    const { error } = await db.storage.from(PRODUCT_BUCKET).upload(path, bytes, { contentType: data.contentType });
+    if (error) throw new Error("Couldn't upload the image");
+    return { imageUrl: `${STORAGE_IMAGE_PREFIX}${path}` };
   });

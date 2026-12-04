@@ -1,10 +1,10 @@
 import { z } from "zod";
-import { MAX_QUANTITY, PRODUCT_NAMES } from "./products";
+import { MAX_QUANTITY } from "./products";
 import { PAYMENT_REF_PATTERN } from "./payment";
 
 export const normalizePhone = (phone: string) => phone.replace(/\D/g, "");
 export const orderSchema = z.object({
-  product: z.enum(PRODUCT_NAMES),
+  product: z.string().trim().min(1).max(120),
   quantity: z.number().int().min(1).max(MAX_QUANTITY),
   customerName: z.string().trim().min(2).max(80),
   customerEmail: z.string().trim().email().max(160).transform((email) => email.toLowerCase()),
@@ -51,3 +51,17 @@ export const editPaymentSchema = z.object({
 
 /** A customer may correct their UTR only while the order is not yet approved. */
 export const canEditPayment = (status: string) => status === "pending_approval" || status === "rejected";
+
+/** Product photos may be an https link or an uploaded file kept in storage. */
+export const productSchema = z.object({
+  id: z.string().uuid().nullable().optional(),
+  name: z.string().trim().min(2).max(120),
+  price: z.number().positive().max(10_000_000),
+  mrp: z.number().positive().max(10_000_000).nullable().optional(),
+  tag: z.string().trim().max(40).optional().default(""),
+  desc: z.string().trim().max(600).optional().default(""),
+  glyph: z.string().trim().max(4).optional().default("★"),
+  imageUrl: z.string().trim().max(1000).regex(/^((https:\/\/|storage:)\S+)?$/i, "Image link must start with https://").nullable().optional(),
+  isActive: z.boolean().default(true),
+  sortOrder: z.number().int().min(0).max(10000).default(0),
+});

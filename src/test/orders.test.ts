@@ -1,23 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { MAX_QUANTITY, PRODUCTS, orderAmount } from "@/lib/products";
+import { MAX_QUANTITY, orderAmount } from "@/lib/products";
+import { productSchema } from "@/lib/order-rules";
+
+const CATALOG = [
+  { name: "Google Review Card", price: 499, isActive: true },
+  { name: "QR Standee", price: 649, isActive: true },
+  { name: "Old Card", price: 100, isActive: false },
+];
 
 describe("order rules", () => {
-  it("prices an order from the catalog, not from the buyer", () => {
-    expect(orderAmount("Google Review Card", 2)).toBe(998);
-    expect(orderAmount("QR Standee", 3)).toBe(1947);
-    expect(orderAmount("Digital Business Card", 1)).toBe(799);
+  it("prices an order from the stored catalog, not from the buyer", () => {
+    expect(orderAmount(CATALOG, "Google Review Card", 2)).toBe(998);
+    expect(orderAmount(CATALOG, "QR Standee", 3)).toBe(1947);
   });
 
-  it("refuses unknown products and impossible quantities", () => {
-    expect(orderAmount("Free Card", 1)).toBeNull();
-    expect(orderAmount("Google Review Card", 0)).toBeNull();
-    expect(orderAmount("Google Review Card", MAX_QUANTITY + 1)).toBeNull();
-    expect(orderAmount("Google Review Card", 1.5)).toBeNull();
-    expect(orderAmount("Google Review Card", -3)).toBeNull();
+  it("refuses unknown or hidden products and impossible quantities", () => {
+    expect(orderAmount(CATALOG, "Free Card", 1)).toBeNull();
+    expect(orderAmount(CATALOG, "Old Card", 1)).toBeNull();
+    expect(orderAmount(CATALOG, "Google Review Card", 0)).toBeNull();
+    expect(orderAmount(CATALOG, "Google Review Card", MAX_QUANTITY + 1)).toBeNull();
+    expect(orderAmount(CATALOG, "Google Review Card", 1.5)).toBeNull();
   });
 
-  it("keeps every catalog price positive", () => {
-    for (const p of PRODUCTS) expect(p.price).toBeGreaterThan(0);
+  it("requires a positive price and a safe image link for products", () => {
+    expect(productSchema.safeParse({ name: "Card", price: 0 }).success).toBe(false);
+    expect(productSchema.safeParse({ name: "Card", price: 10, imageUrl: "javascript:alert(1)" }).success).toBe(false);
+    expect(productSchema.safeParse({ name: "Card", price: 10, imageUrl: "https://x.com/a.jpg" }).success).toBe(true);
   });
 });
 

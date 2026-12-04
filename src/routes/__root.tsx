@@ -89,10 +89,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "TapLink — Smart NFC cards & QR standees" },
+      { title: "JDD NFC Tags — Smart NFC cards & QR standees" },
       { name: "description", content: "Smart NFC cards and QR standees for Indian businesses." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "TapLink — Smart NFC cards & QR standees" },
+      { property: "og:title", content: "JDD NFC Tags — Smart NFC cards & QR standees" },
       { property: "og:description", content: "Smart NFC cards and QR standees for Indian businesses." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -186,7 +186,7 @@ function RootComponent() {
       </header>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">© TapLink · Smart cards for Indian businesses</footer>
+      <footer className="border-t py-8 text-center text-sm text-muted-foreground">© JDD NFC Tags · Smart cards for Indian businesses</footer>
       <Toaster />
       </SessionContext.Provider>
     </QueryClientProvider>

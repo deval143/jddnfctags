@@ -8,7 +8,7 @@ export const Route = createFileRoute("/c/$cardId")({
     if (res.status === "inactive") throw redirect({ to: "/activate", search: { code: params.cardId.toUpperCase() } });
     return res;
   },
-  head: () => ({ meta: [{ title: "Card not found — TapLink" }, { name: "description", content: "Check your TapLink NFC card or QR standee code." }, { property: "og:title", content: "Card lookup — TapLink" }, { property: "og:description", content: "Check your TapLink Card ID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Card not found — JDD NFC Tags" }, { name: "description", content: "Check your JDD NFC Tags NFC card or QR standee code." }, { property: "og:title", content: "Card lookup — JDD NFC Tags" }, { property: "og:description", content: "Check your JDD NFC Tags Card ID." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" }] }),
   component: InvalidCard,
   errorComponent: () => <Shell title="Something went wrong" text="We couldn't check this card right now. Please try again." />,
   notFoundComponent: InvalidCard,

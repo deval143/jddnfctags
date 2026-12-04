@@ -64,6 +64,13 @@
       "when": 1796380180901,
       "tag": "0008_admin_delete_and_delivered",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796390523263,
+      "tag": "0009_create_products",
+      "breakpoints": true
     }
   ]
 }

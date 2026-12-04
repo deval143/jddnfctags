@@ -147,6 +147,49 @@ export type Database = {
         }
         Relationships: []
       }
+      products: {
+        Row: {
+          created_at: string
+          description: string
+          glyph: string
+          id: string
+          image_url: string | null
+          is_active: boolean
+          mrp: number | null
+          name: string
+          price: number
+          sort_order: number
+          tag: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          description?: string
+          glyph?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          mrp?: number | null
+          name: string
+          price: number
+          sort_order?: number
+          tag?: string
+        }
+        Update: {
+          created_at?: string
+          description?: string
+          glyph?: string
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          mrp?: number | null
+          name?: string
+          price?: number
+          sort_order?: number
+          tag?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

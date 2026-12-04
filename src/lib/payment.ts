@@ -37,7 +37,7 @@ export function upiPayLink(amount: number, orderId?: string): string {
     pn: PAYMENT_DETAILS.payeeName,
     am: amount.toFixed(2),
     cu: "INR",
-    tn: orderId ? `Order ${orderId.slice(0, 8).toUpperCase()}` : "TapLink order",
+    tn: orderId ? `Order ${orderId.slice(0, 8).toUpperCase()}` : "JDD NFC Tags order",
   });
   return `upi://pay?${p.toString()}`;
 }

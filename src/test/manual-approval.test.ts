@@ -8,6 +8,7 @@ vi.mock("@tanstack/react-start", () => ({ createServerFn: () => {
     handler: (fn: (args: unknown) => unknown) => (args: { data?: unknown } = {}) => fn({ data: validate(args.data), context: { userId: "admin-user" } }),
   }; return builder;
 } }));
+vi.mock("@/lib/products.server", () => ({ loadCatalog: async () => [{ name: "Google Review Card", price: 499, isActive: true }] }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {
   from: () => ({ insert: mocks.insert, select: () => ({ eq: () => ({ maybeSingle: mocks.orderEmail }) }) }), rpc: mocks.rpc, auth: { admin: { getUserById: mocks.getUserById } },

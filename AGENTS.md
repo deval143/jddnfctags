@@ -53,3 +53,7 @@ use the editor.
 - Admins cannot approve orders whose checkout email is an admin email (reviewPayment, createManualOrder); why: no self-approval of unpaid orders.
 - Admin order/card deletion uses service-only RPCs admin_delete_order (releases unactivated cards to stock, activated cards keep owner) and admin_delete_card (also strips it from orders); why: deletes must not orphan or leak cards.
 - Customer "find by Order ID" filters only the signed-in user's own My Orders; there is no public Order ID lookup; why: order IDs are shown on screen and are not proof of ownership.
+
+## Products
+- Catalog lives in the products table (public reads active rows only); admin writes via admin-checked server functions; prices for orders come from it via orderAmount(catalog, ...); why: admin edits prices without code, buyers can't set them.
+- Product photos sit in the private product-images bucket as "storage:<path>" and are served as signed links by the server; why: workspace blocks public buckets.

@@ -10,7 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { assignCards, createManualOrder, listAvailableCards, updateShipping } from "@/lib/admin.functions";
-import { MAX_QUANTITY, PRODUCT_NAMES, orderAmount } from "@/lib/products";
+import { MAX_QUANTITY, orderAmount } from "@/lib/products";
+import { listAllProducts } from "@/lib/admin.functions";
 
 const sel = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
 const refresh = (qc: ReturnType<typeof useQueryClient>) => { qc.invalidateQueries({ queryKey: ["admin-orders"] }); qc.invalidateQueries({ queryKey: ["admin-cards"] }); qc.invalidateQueries({ queryKey: ["admin-available-cards"] }); };
@@ -22,17 +23,19 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 
 export function ManualOrderDialog() {
   const [open, setOpen] = useState(false);
-  const empty = { customerName: "", customerEmail: "", phone: "", shippingAddress: "", city: "", state: "", pincode: "", product: PRODUCT_NAMES[0] as string, quantity: 1, utrNumber: "", paymentMethod: "manual_upi", paymentStatus: "approved", amount: "", autoAssign: true };
+  const fetchProducts = useServerFn(listAllProducts);
+  const products = useQuery({ queryKey: ["admin-products"], queryFn: () => fetchProducts(), enabled: open }).data ?? [];
+  const empty = { customerName: "", customerEmail: "", phone: "", shippingAddress: "", city: "", state: "", pincode: "", product: "", quantity: 1, utrNumber: "", paymentMethod: "manual_upi", paymentStatus: "approved", amount: "", autoAssign: true };
   const [f, setF] = useState(empty);
   const set = (k: keyof typeof empty) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: k === "quantity" ? Number(e.target.value) : e.target.value });
   const qc = useQueryClient();
   const create = useServerFn(createManualOrder);
   const m = useMutation({
-    mutationFn: () => create({ data: { ...f, product: f.product as (typeof PRODUCT_NAMES)[number], paymentMethod: f.paymentMethod as "manual_upi", paymentStatus: f.paymentStatus as "approved", amount: f.amount === "" ? null : Number(f.amount) } }),
+    mutationFn: () => create({ data: { ...f, product: f.product || products[0]?.name || "", paymentMethod: f.paymentMethod as "manual_upi", paymentStatus: f.paymentStatus as "approved", amount: f.amount === "" ? null : Number(f.amount) } }),
     onSuccess: (r) => { toast.success(r.assignedCardIds.length ? `Order added · Cards ${r.assignedCardIds.join(", ")}` : "Order added"); refresh(qc); setF(empty); setOpen(false); },
     onError: (e) => toast.error(msg(e, "Couldn't add the order. Check the details.")),
   });
-  const catalog = orderAmount(f.product, f.quantity);
+  const catalog = orderAmount(products.map((p) => ({ ...p, isActive: true })), f.product || products[0]?.name || "", f.quantity);
   return <Dialog open={open} onOpenChange={setOpen}>
     <Button onClick={() => setOpen(true)}><Plus className="mr-2 size-4" />Add Manual Order</Button>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
@@ -45,7 +48,7 @@ export function ManualOrderDialog() {
         <div className="sm:col-span-2"><Field id="mo-addr" label="Full address"><Textarea id="mo-addr" value={f.shippingAddress} onChange={set("shippingAddress")} required /></Field></div>
         <Field id="mo-city" label="City"><Input id="mo-city" value={f.city} onChange={set("city")} required /></Field>
         <Field id="mo-state" label="State"><Input id="mo-state" value={f.state} onChange={set("state")} required /></Field>
-        <Field id="mo-product" label="Product"><select id="mo-product" className={sel} value={f.product} onChange={set("product")}>{PRODUCT_NAMES.map((p) => <option key={p}>{p}</option>)}</select></Field>
+        <Field id="mo-product" label="Product"><select id="mo-product" className={sel} value={f.product || products[0]?.name || ""} onChange={set("product")}>{products.map((p) => <option key={p.id}>{p.name}</option>)}</select></Field>
         <Field id="mo-qty" label="Quantity"><Input id="mo-qty" type="number" min={1} max={MAX_QUANTITY} value={f.quantity} onChange={set("quantity")} required /></Field>
         <Field id="mo-amount" label={`Amount ₹ (blank = ₹${catalog ?? "—"})`}><Input id="mo-amount" type="number" min={0} value={f.amount} onChange={set("amount")} /></Field>
         <Field id="mo-method" label="Payment method"><select id="mo-method" className={sel} value={f.paymentMethod} onChange={set("paymentMethod")}><option value="manual_upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option><option value="other">Other</option></select></Field>

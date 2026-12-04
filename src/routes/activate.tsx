@@ -20,9 +20,9 @@ export const Route = createFileRoute("/activate")({
     typeof s["code"] === "string" ? { code: s["code"] } : {},
   head: () => ({
     meta: [
-      { title: "Activate your card — TapLink" },
+      { title: "Activate your card — JDD NFC Tags" },
       { name: "description", content: "Sign in with Google and link your NFC card or QR standee in seconds." },
-      { property: "og:title", content: "Activate your card — TapLink" },
+      { property: "og:title", content: "Activate your card — JDD NFC Tags" },
       { property: "og:description", content: "Link your NFC card or QR standee in seconds." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
