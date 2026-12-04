@@ -4,9 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { buildCsv, buildPdf, buildPng, downloadBlob, qrDataUrl } from "@/lib/qr-export";
-import { cardQrUrl } from "@/lib/admin";
-
-const QR_BASE = "https://jddnfctags.lovable.app";
+import { cardQrUrl, QR_BASE_URL as QR_BASE } from "@/lib/admin";
 function Preview({ id }: { id: string }) {
   const [src, setSrc] = useState("");
   useEffect(() => {

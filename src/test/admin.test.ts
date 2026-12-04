@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateCardId, isAdminEmail } from "@/lib/admin";
+import { cardQrUrl, generateCardId, isAdminEmail, QR_BASE_URL } from "@/lib/admin";
 
 describe("admin rules", () => {
   it("only the admin email gets in", () => {

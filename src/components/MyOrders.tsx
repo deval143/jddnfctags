@@ -14,9 +14,8 @@ import { canEditPayment } from "@/lib/order-rules";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
 import { Download } from "lucide-react";
 import { buildPdf, buildPng, downloadBlob } from "@/lib/qr-export";
+import { QR_BASE_URL as QR_BASE } from "@/lib/admin";
 
-// Card QR codes must point at the customer-facing site, never an editor preview.
-const QR_BASE = "https://jddnfctags.lovable.app";
 const shortId = (id: string) => id.slice(0, 8).toUpperCase();
 
 type Order = ReturnType<typeof useMyOrders>[number];

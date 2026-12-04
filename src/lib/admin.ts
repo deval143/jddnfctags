@@ -16,6 +16,9 @@ export function generateCardId(prefix: string, rand: () => number = Math.random)
   return p + s;
 }
 
+/** Published customer-facing site. Printed codes must never carry an editor-preview URL. */
+export const QR_BASE_URL = "https://jddnfctags.lovable.app";
+
 export function cardQrUrl(baseDomain: string, cardId: string): string {
   return `${baseDomain.replace(/\/+$/, "")}/c/${cardId}`;
 }

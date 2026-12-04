@@ -46,7 +46,7 @@ use the editor.
 - Approved-card owner emails are set inside the assignment transaction; verified-email linking and manual activation use service-only atomic RPCs, with ordinary reads still under owner RLS; why: email matches must not permit card takeovers or expose other buyers.
 - Root session context owns the only auth subscriber and consumes a fixed dashboard return marker after Google login; why: public activation and navigation share consistent session state without protected OAuth callbacks.
 - Dashboard and activation share the account-card controls and query; why: approved cards and link changes stay consistent across both screens.
-- Assigned-card shipping QR exports use the published customer-facing site instead of window.location.origin; why: editor-preview URLs must not be printed on shipped cards.
+- QR links use the shared published-site constant QR_BASE_URL (src/lib/admin.ts): it is the Batch Generator's default Base Domain and the base for admin and customer QR downloads; why: editor-preview URLs must not be printed on shipped cards, and the field stays editable for a future custom domain.
 - Admin assignment and approval lock the order and enforce its quantity, counting existing cards; admin_unassign_card returns only unactivated, unowned cards to stock atomically; why: concurrent actions must not overassign or revoke customer-owned cards.
 - Customers edit their UTR only via editMyPayment, matched to their verified email and only before approval; shipping tracking links must be https; why: no order takeover or script links.
 - Stock cards with no order, owner email or owner cannot be activated (activate_owned_card); why: signed-in users must not claim unsold inventory — assign gift cards to an order or email first.

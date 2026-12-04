@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { checkAdmin, generateBatch, listAllCards, listOrders, reviewPayment } from "@/lib/admin.functions";
 import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
-import { cardQrUrl } from "@/lib/admin";
+import { cardQrUrl, QR_BASE_URL } from "@/lib/admin";
 import { ProductsTab } from "@/components/AdminProducts";
 import { AssignCardsDialog, ManualOrderDialog, ShippingDialog, UnassignCardsDialog } from "@/components/AdminOrderTools";
 import { DeleteCardButton, DeleteOrderButton, DeliveredButton } from "@/components/AdminDeleteButtons";
@@ -53,10 +53,9 @@ function Generator() {
   const gen = useServerFn(generateBatch);
   const [prefix, setPrefix] = useState("TD");
   const [qty, setQty] = useState(50);
-  const [base, setBase] = useState("");
+  const [base, setBase] = useState(QR_BASE_URL);
   const [ids, setIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => setBase(window.location.origin), []);
   const m = useMutation({
     mutationFn: gen,
     onSuccess: (r) => { setIds(r.cardIds); toast.success(`${r.cardIds.length} cards created`); },
