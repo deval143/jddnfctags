@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Cards app
-- "Find my login" requires the order phone + UTR and returns only the masked checkout email, never a card owner's account email; why: Card IDs are public.
+- "Find my login" is a static hint only; no lookup returns any checkout email, even masked; why: phone+UTR guessing must not reveal buyer emails.
 - Card lookups, activation and "find my login" run in server functions (src/lib/cards.functions.ts) with the admin client; why: owner ids and emails must never reach anonymous visitors.
 - Owners read/update their own cards directly via RLS (user_id = auth.uid()); no insert/delete from the client — cards are pre-created inventory.
 - Destination links must start with https:// or upi:// (URL_PATTERN in src/lib/cards.ts); why: blocks javascript: redirects.

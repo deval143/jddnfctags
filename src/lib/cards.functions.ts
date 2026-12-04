@@ -1,8 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { normalizePhone, trackingSchema } from "./order-rules";
-import { LINK_TYPES, URL_PATTERN, maskEmail, normalizeCardId } from "./cards";
+import { LINK_TYPES, URL_PATTERN, normalizeCardId } from "./cards";
 
 const cardIdSchema = z.string().min(1).max(32).transform(normalizeCardId);
 
@@ -61,21 +60,4 @@ export const listMyCards = createServerFn({ method: "POST" })
       .eq("user_id", context.userId).order("created_at").limit(5000);
     if (error) throw new Error("Couldn't load your cards.");
     return data;
-  });
-
-/** Shows the masked checkout email only to someone who knows both the order's phone and UTR. */
-export const findLogin = createServerFn({ method: "POST" })
-  .inputValidator((d) => trackingSchema.parse(d))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: order } = await supabaseAdmin
-      .from("orders")
-      .select("customer_email")
-      .eq("phone_normalized", normalizePhone(data.phone))
-      .eq("utr_number", data.utrNumber)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (!order?.customer_email) return { found: false as const, message: "No order matches that phone number and UTR." };
-    return { found: true as const, masked: maskEmail(order.customer_email) };
   });
