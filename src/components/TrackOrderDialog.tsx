@@ -1,45 +1,28 @@
 import { useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { PackageSearch, RefreshCw } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { PackageSearch } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { trackOrder } from "@/lib/orders.functions";
-import { PAYMENT_STATUS_LABEL } from "@/lib/payment";
+import { GoogleButton } from "@/components/GoogleButton";
+import { useSession } from "@/hooks/use-session";
+import { signInGoogle } from "@/lib/auth";
 
+/** Order status is shown only to the signed-in owner of the checkout email, in My Orders. */
 export function TrackOrderDialog() {
   const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [utr, setUtr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof trackOrder>> | null>(null);
-  const track = useServerFn(trackOrder);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault(); setBusy(true); setError(""); setResult(null);
-    try { setResult(await track({ data: { phone, utrNumber: utr } })); }
-    catch { setError("Couldn't check your order. Check the details and try again."); }
+  const { user } = useSession();
+  async function signIn() {
+    setBusy(true);
+    try { await signInGoogle(); } catch { toast.error("Google sign-in failed. Please try again."); }
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={setOpen}>
     <Button variant="outline" size="lg" className="rounded-full" onClick={() => setOpen(true)}><PackageSearch className="mr-2 size-4" />Track Order / Check Approval</Button>
-    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-      <DialogHeader><DialogTitle>Track your order</DialogTitle><DialogDescription>Check your payment approval.</DialogDescription></DialogHeader>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="space-y-2"><Label htmlFor="track-phone">Phone Number</Label><Input id="track-phone" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" /></div>
-        <div className="space-y-2"><Label htmlFor="track-utr">UTR Number</Label><Input id="track-utr" value={utr} onChange={(e) => setUtr(e.target.value)} required autoComplete="off" /></div>
-        <Button type="submit" disabled={busy} className="w-full"><RefreshCw className="mr-2 size-4" />{busy ? "Checking…" : "Check Approval"}</Button>
-      </form>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {result && result.orders.length === 0 && <p className="text-sm text-muted-foreground">No matching orders found. Use the phone number and UTR entered at checkout.</p>}
-      {result?.orders.map((order) => <article key={order.id} className="space-y-3 border-t pt-4">
-        <div className="flex flex-wrap justify-between gap-2"><h3 className="font-semibold">{order.product} × {order.quantity}</h3><span className="text-sm font-medium text-primary">{PAYMENT_STATUS_LABEL[order.payment_status] ?? order.payment_status}</span></div>
-        <p className="text-xs text-muted-foreground">Order {order.id.slice(0, 8).toUpperCase()} · {new Date(order.created_at).toLocaleDateString()}</p>
-        {order.payment_status === "pending_approval" && <p className="text-sm">Your payment is waiting for verification. Card IDs will appear after approval.</p>}
-        {order.payment_status === "rejected" && <p className="text-sm text-destructive">Payment rejected. Contact us with your payment receipt before placing another order.</p>}
-        {order.payment_status === "approved" && <p className="text-sm">Payment approved! Sign in with your checkout Gmail to see your Card IDs and shipping details in My Cards.</p>}
-      </article>)}
+    <DialogContent className="sm:max-w-lg">
+      <DialogHeader><DialogTitle>Track your order</DialogTitle><DialogDescription>Sign in with the Gmail you entered at checkout to see payment approval, Card IDs and shipping in My Orders.</DialogDescription></DialogHeader>
+      {user ? <Button asChild className="w-full"><Link to="/dashboard" onClick={() => setOpen(false)}>Open My Orders</Link></Button> : <GoogleButton onClick={signIn} disabled={busy} />}
     </DialogContent>
   </Dialog>;
 }

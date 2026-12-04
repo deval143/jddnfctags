@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { orderAmount } from "./products";
-import { canEditPayment, editPaymentSchema, normalizePhone, orderSchema, trackingSchema } from "./order-rules";
+import { canEditPayment, editPaymentSchema, normalizePhone, orderSchema } from "./order-rules";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type OrderInput = z.input<typeof orderSchema>;
@@ -38,21 +38,6 @@ export const createOrder = createServerFn({ method: "POST" })
 
     if (error || !row) return { ok: false as const, error: "Couldn't place the order. Please try again." };
     return { ok: true as const, amount, orderId: row.id };
-  });
-
-/** Anonymous lookup returns only payment status; Card IDs and shipping are shown only in My Orders after sign-in. */
-export const trackOrder = createServerFn({ method: "POST" })
-  .inputValidator((d) => trackingSchema.parse(d))
-  .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: orders, error } = await supabaseAdmin
-      .from("orders")
-      .select("id, product, quantity, payment_status, created_at")
-      .eq("phone_normalized", normalizePhone(data.phone))
-      .eq("utr_number", data.utrNumber)
-      .order("created_at", { ascending: false }).limit(10);
-    if (error) throw new Error("Couldn't check the order");
-    return { orders: orders ?? [] };
   });
 
 async function verifiedEmail(supabase: { auth: { getUser: () => Promise<{ data: { user: { email?: string; email_confirmed_at?: string } | null } }> } }) {
