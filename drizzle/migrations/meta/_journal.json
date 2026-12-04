@@ -71,6 +71,13 @@
       "when": 1796390523263,
       "tag": "0009_create_products",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796390730581,
+      "tag": "0010_drop_public_product_image_reads",
+      "breakpoints": true
     }
   ]
 }

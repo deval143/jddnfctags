@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Public reads product images" ON storage.objects;
