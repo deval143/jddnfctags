@@ -125,6 +125,8 @@ export const assignCards = createServerFn({ method: "POST" })
   .inputValidator((d) => assignCardsSchema.parse(d))
   .handler(async ({ data, context }) => {
     const db = await assertAdmin(context.userId);
+    const { data: o } = await db.from("orders").select("customer_email").eq("id", data.orderId).maybeSingle();
+    if (o?.customer_email && isAdminEmail(o.customer_email)) throw new Error("Admins can't approve their own orders");
     const { data: ids, error } = await db.rpc("admin_assign_cards", { p_order_id: data.orderId, p_card_ids: data.cardIds });
     if (error) throw new Error(/belongs to another order|already in use|Invalid Card ID/.test(error.message) ? error.message : "Couldn't assign the cards");
     return { assignedCardIds: ids ?? [] };
