@@ -39,7 +39,7 @@ describe("selected order exports", () => {
     await workbook.xlsx.load(await readBlob(blob));
     const sheet = workbook.getWorksheet("Orders");
     expect(sheet?.rowCount).toBe(2);
-    expect(sheet?.getCell("A2").value).toBe("order-a");
+    expect(sheet?.getCell("A2").value).toBe("#ORDER-A");
     expect(sheet?.getCell("C2").value).toBe("=1+1");
     expect(sheet?.getCell("E2").value).toBe("0987654321");
     expect(sheet?.getCell("L2").value).toBe(998);
@@ -51,5 +51,17 @@ describe("selected order exports", () => {
     expect(new TextDecoder().decode(await readBlob(pdf)).slice(0, 5)).toBe("%PDF-");
     await expect(buildOrdersPdf([])).rejects.toThrow("Select at least one order");
     await expect(buildOrdersExcel([])).rejects.toThrow("Select at least one order");
+  });
+  it("uses the same short uppercase Order ID in Excel and PDF as on screen", async () => {
+    const fullId = "a1b2c3d4-68f7-463d-8628-9ca589146dfb";
+    const example = { ...order, id: fullId };
+    expect(orderExportValues(example)[0]).toBe("#A1B2C3D4");
+    const { default: ExcelJS } = await import("exceljs");
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await readBlob(await buildOrdersExcel([example])));
+    expect(workbook.getWorksheet("Orders")?.getCell("A2").value).toBe("#A1B2C3D4");
+    const pdf = new TextDecoder().decode(await readBlob(await buildOrdersPdf([example])));
+    expect(pdf).toContain("#A1B2C3D4");
+    expect(pdf).not.toContain(fullId);
   });
 });

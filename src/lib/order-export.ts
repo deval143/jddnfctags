@@ -7,7 +7,7 @@ export function selectedOrders<T extends { id: string }>(orders: T[], ids: Reado
 }
 
 export function orderExportValues(order: ExportOrder): (string | number)[] {
-  return [order.id, order.created_at, order.customer_name, order.customer_email ?? "", order.phone ?? "",
+  return [`#${order.id.slice(0, 8).toUpperCase()}`, order.created_at, order.customer_name, order.customer_email ?? "", order.phone ?? "",
     order.shipping_address ?? "", order.city ?? "", order.state ?? "", order.pincode ?? "",
     order.product, order.quantity, order.amount ?? "", order.payment_method, order.payment_status,
     order.utr_number ?? "", order.payment_reference ?? "", (order.assigned_card_ids ?? []).join(", "),
@@ -56,7 +56,7 @@ export async function buildOrdersPdf(orders: ExportOrder[]): Promise<Blob> {
     const values = orderExportValues(order);
     autoTable(doc, {
       startY: index === 0 ? 42 : 14,
-      head: [["Order details", order.id]],
+      head: [["Order details", String(values[0])]],
       body: columns.slice(1).map((column, i) => [column, String(values[i + 1] ?? "") || "—"]),
       theme: "plain",
       styles: { fontSize: 9, cellPadding: 2, overflow: "linebreak" },
