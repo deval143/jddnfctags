@@ -33,18 +33,18 @@ describe("selected order exports", () => {
     expect(values[21]).toBe("Shipped");
   });
   it("creates a real Excel workbook with numeric amounts and literal identifiers", async () => {
-    const { default: ExcelJS } = await import("exceljs");
+    const { readSheet } = await import("read-excel-file/browser");
     const blob = await buildOrdersExcel([order]);
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await readBlob(blob));
-    const sheet = workbook.getWorksheet("Orders");
-    expect(sheet?.rowCount).toBe(2);
-    expect(sheet?.getCell("A2").value).toBe("#ORDER-A");
-    expect(sheet?.getCell("C2").value).toBe("=1+1");
-    expect(sheet?.getCell("E2").value).toBe("0987654321");
-    expect(sheet?.getCell("L2").value).toBe(998);
-    expect(sheet?.getCell("O2").value).toBe("001234567890");
-    expect(workbook.getWorksheet("Summary")?.getCell("B4").value).toBe(998);
+    const bytes = await readBlob(blob);
+    const sheet = await readSheet(bytes, "Orders");
+    expect(sheet).toHaveLength(2);
+    expect(sheet[1]?.[0]).toBe("#ORDER-A");
+    expect(sheet[1]?.[2]).toBe("=1+1");
+    expect(sheet[1]?.[4]).toBe("0987654321");
+    expect(sheet[1]?.[11]).toBe(998);
+    expect(sheet[1]?.[14]).toBe("001234567890");
+    const summary = await readSheet(bytes, "Summary");
+    expect(summary[3]?.[1]).toBe(998);
   });
   it("creates a PDF and rejects exports without selection", async () => {
     const pdf = await buildOrdersPdf([order]);
@@ -56,10 +56,9 @@ describe("selected order exports", () => {
     const fullId = "a1b2c3d4-68f7-463d-8628-9ca589146dfb";
     const example = { ...order, id: fullId };
     expect(orderExportValues(example)[0]).toBe("#A1B2C3D4");
-    const { default: ExcelJS } = await import("exceljs");
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.load(await readBlob(await buildOrdersExcel([example])));
-    expect(workbook.getWorksheet("Orders")?.getCell("A2").value).toBe("#A1B2C3D4");
+    const { readSheet } = await import("read-excel-file/browser");
+    const sheet = await readSheet(await readBlob(await buildOrdersExcel([example])), "Orders");
+    expect(sheet[1]?.[0]).toBe("#A1B2C3D4");
     const pdf = new TextDecoder().decode(await readBlob(await buildOrdersPdf([example])));
     expect(pdf).toContain("#A1B2C3D4");
     expect(pdf).not.toContain(fullId);

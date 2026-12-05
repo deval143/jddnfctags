@@ -14,3 +14,7 @@
 - [x] Add individual and select-all order checkboxes.
 - [x] Add selected-order PDF and Excel downloads with order, customer, payment, card and shipping details.
 - [x] Test selection and verify both downloaded files through signed-in admin.
+
+# Spreadsheet replacement
+- [x] Replace ExcelJS while preserving order fields and short Order IDs.
+- [x] Verify export tests, dependency scan and preview compilation.

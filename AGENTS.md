@@ -63,3 +63,4 @@ use the editor.
 
 ## Order exports
 - Generate order PDF and XLSX files client-side only from selected rows already returned by checked admin reads; why: exports must preserve existing access checks and never introduce a public order endpoint.
+- Use write-excel-file/browser for XLSX; why: avoid ExcelJS's vulnerable dependencies.

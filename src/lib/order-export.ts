@@ -22,24 +22,31 @@ const columns = ["Order ID", "Order date", "Customer", "Email", "Phone", "Shippi
 
 export async function buildOrdersExcel(orders: ExportOrder[]): Promise<Blob> {
   if (orders.length === 0) throw new Error("Select at least one order");
-  const { default: ExcelJS } = await import("exceljs");
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "JDD NFC Tags";
-  const sheet = workbook.addWorksheet("Orders", { views: [{ state: "frozen", ySplit: 1 }] });
-  sheet.columns = columns.map((header, index) => ({ header, width: index === 5 || index === 16 || index === 20 ? 42 : 24 }));
-  orders.forEach((order) => sheet.addRow(orderExportValues(order)));
-  sheet.getRow(1).font = { bold: true };
-  sheet.getRow(1).height = 24;
-  sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: orders.length + 1, column: columns.length } };
-  sheet.getColumn(12).numFmt = '#,##0.00';
-  sheet.eachRow((row) => { row.alignment = { vertical: "top", wrapText: true }; });
-  const summary = workbook.addWorksheet("Summary");
-  summary.addRows([["JDD NFC Tags — Orders"], ["Exported at", new Date().toISOString()], ["Order count", orders.length],
-    ["Total amount (INR)", orders.reduce((sum, order) => sum + (order.amount ?? 0), 0)]]);
-  summary.getColumn(1).width = 30;
-  summary.getColumn(2).width = 30;
-  const buffer = await workbook.xlsx.writeBuffer();
-  return new Blob([new Uint8Array(buffer)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const { default: writeXlsxFile } = await import("write-excel-file/browser");
+  return writeXlsxFile([
+    {
+      sheet: "Orders",
+      stickyRowsCount: 1,
+      columns: columns.map((_, index) => ({ width: index === 5 || index === 16 || index === 20 ? 42 : 24 })),
+      data: [
+        columns.map((value) => ({ value, type: String, fontWeight: "bold" as const, height: 24 })),
+        ...orders.map((order) => orderExportValues(order).map((value, index) => ({
+          value,
+          // Explicit string cells keep leading zeros and prevent formula injection.
+          type: typeof value === "number" ? Number : String,
+          alignVertical: "top" as const,
+          wrap: true,
+          ...(index === 11 && typeof value === "number" ? { format: "#,##0.00" } : {}),
+        }))),
+      ],
+    },
+    {
+      sheet: "Summary",
+      columns: [{ width: 30 }, { width: 30 }],
+      data: [["JDD NFC Tags — Orders"], ["Exported at", new Date().toISOString()], ["Order count", orders.length],
+        ["Total amount (INR)", orders.reduce((sum, order) => sum + (order.amount ?? 0), 0)]],
+    },
+  ]).toBlob();
 }
 
 export async function buildOrdersPdf(orders: ExportOrder[]): Promise<Blob> {
