@@ -9,3 +9,8 @@
 - [x] Add safe unassignment and enforce order quantity during assignment.
 - [x] Fit PDF and PNG QR exports to their printable area.
 - [x] Test signed-in admin flows and exports.
+
+# Admin order selection and exports
+- [x] Add individual and select-all order checkboxes.
+- [x] Add selected-order PDF and Excel downloads with order, customer, payment, card and shipping details.
+- [x] Test selection and verify both downloaded files through signed-in admin.

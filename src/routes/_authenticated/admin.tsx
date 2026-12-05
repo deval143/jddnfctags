@@ -2,12 +2,14 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
-import { Copy, QrCode, Download } from "lucide-react";
+import { Copy, QrCode, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { buildOrdersExcel, buildOrdersPdf, selectedOrders } from "@/lib/order-export";
 import { CardQrDialog } from "@/components/CardQrDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -138,8 +140,22 @@ function CardsTab() {
 
 function OrdersTab() {
   const [qrIds, setQrIds] = useState<string[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState(false);
   const fn = useServerFn(listOrders);
   const { data, isPending, error } = useQuery({ queryKey: ["admin-orders"], queryFn: () => fn() });
+  const selected = selectedOrders(data ?? [], selectedIds);
+  const allSelected = !!data?.length && selected.length === data.length;
+  const exportOrders = async (format: "pdf" | "xlsx") => {
+    if (!selected.length || exporting) return;
+    setExporting(true);
+    try {
+      const blob = format === "pdf" ? await buildOrdersPdf(selected) : await buildOrdersExcel(selected);
+      downloadBlob(blob, `jdd-orders-${new Date().toISOString().slice(0, 10)}.${format}`);
+      toast.success(`${selected.length} orders exported`);
+    } catch { toast.error("Couldn't export orders. Please try again."); }
+    finally { setExporting(false); }
+  };
   const qc = useQueryClient();
   const review = useServerFn(reviewPayment);
   const mutation = useMutation({
@@ -153,17 +169,26 @@ function OrdersTab() {
   });
   return (
     <>
-    <div className="mt-6 flex justify-end"><ManualOrderDialog /></div>
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-sm text-muted-foreground">{selected.length} of {data?.length ?? 0} orders selected</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {selected.length > 0 && <Button variant="ghost" disabled={exporting} onClick={() => setSelectedIds(new Set())}>Clear selection</Button>}
+        <Button variant="outline" disabled={!selected.length || exporting || isPending || !!error} onClick={() => exportOrders("pdf")}><FileText className="size-4" />Export PDF</Button>
+        <Button variant="outline" disabled={!selected.length || exporting || isPending || !!error} onClick={() => exportOrders("xlsx")}><FileSpreadsheet className="size-4" />Export Excel</Button>
+        <ManualOrderDialog />
+      </div>
+    </div>
     <div className="mt-4 overflow-hidden rounded-lg border bg-card">
       {isPending && <p className="p-6 text-muted-foreground">Loading…</p>}
       {error && <p className="p-6 text-destructive">Couldn't load orders.</p>}
       {data?.length === 0 && <p className="p-6 text-muted-foreground">No orders yet.</p>}
       {!!data?.length && (
         <Table>
-          <TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead><TableHead>UTR Number</TableHead><TableHead>Assigned Card IDs</TableHead><TableHead>Shipping</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead className="w-12"><Checkbox aria-label="Select all orders" disabled={exporting} checked={allSelected ? true : selected.length ? "indeterminate" : false} onCheckedChange={(checked) => setSelectedIds(checked === true ? new Set((data ?? []).map((o) => o.id)) : new Set())} /></TableHead><TableHead>Date</TableHead><TableHead>Customer</TableHead><TableHead>Phone</TableHead><TableHead>Shipping address</TableHead><TableHead>Product</TableHead><TableHead>Amount</TableHead><TableHead>Payment</TableHead><TableHead>UTR Number</TableHead><TableHead>Assigned Card IDs</TableHead><TableHead>Shipping</TableHead><TableHead>Action</TableHead></TableRow></TableHeader>
           <TableBody>
             {data.map((o) => (
-              <TableRow key={o.id}>
+              <TableRow key={o.id} data-state={selectedIds.has(o.id) ? "selected" : undefined}>
+                <TableCell><Checkbox aria-label={`Select order ${o.id}`} disabled={exporting} checked={selectedIds.has(o.id)} onCheckedChange={(checked) => setSelectedIds((previous) => { const next = new Set(previous); if (checked === true) next.add(o.id); else next.delete(o.id); return next; })} /></TableCell>
                 <TableCell>{new Date(o.created_at).toLocaleDateString()}<div className="font-mono text-xs text-muted-foreground">#{o.id.slice(0, 8).toUpperCase()}</div></TableCell>
                 <TableCell>{o.customer_name}<div className="text-xs text-muted-foreground">{o.customer_email}</div></TableCell>
                 <TableCell>{o.phone ?? "—"}</TableCell>

@@ -60,3 +60,6 @@ use the editor.
 
 ## QR exports
 - Use qr-layout for count-fitted A4 PDF geometry and shared CardQrDialog for admin downloads; why: codes, labels and printable margins must remain consistent.
+
+## Order exports
+- Generate order PDF and XLSX files client-side only from selected rows already returned by checked admin reads; why: exports must preserve existing access checks and never introduce a public order endpoint.
